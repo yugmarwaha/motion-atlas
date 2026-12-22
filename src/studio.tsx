@@ -1,0 +1,469 @@
+import { useState, useRef, useEffect } from "react";
+import { gsap } from "gsap";
+import { Pause, Play, RotateCcw, ArrowUp, ArrowDown } from "lucide-react";
+import { items } from "./catalog";
+import {
+  Controls,
+  Slider,
+  Preview,
+  Copy,
+  Graph,
+  defaults,
+  byId,
+  useStore,
+  type Settings,
+} from "./shared";
+import { ease, clamp } from "./effects/runtime";
+export function useClock(duration: number) {
+  const [time, seek] = useState<number>(),
+    [slow, rate] = useState(false),
+    [playing, start] = useState(false);
+  const ref = useRef<gsap.core.Tween | null>(null);
+  const stop = () => {
+    ref.current?.kill();
+    start(false);
+  };
+  const reset = () => {
+    stop();
+    seek(undefined);
+  };
+  const play = (from = 0, to = 1) => {
+    stop();
+    start(true);
+    const position = { p: from };
+    ref.current = gsap
+      .to(position, {
+        p: to,
+        duration: (duration * Math.abs(to - from)) / 1000,
+        ease: "none",
+        onUpdate: () => seek(position.p),
+        onComplete: () => start(false),
+      })
+      .timeScale(slow ? 0.25 : 1);
+  };
+  useEffect(
+    () => () => {
+      ref.current?.kill();
+    },
+    [],
+  );
+  return {
+    time,
+    slow,
+    playing,
+    play,
+    reset,
+    stop,
+    seek: (p: number) => {
+      stop();
+      seek(p);
+    },
+    rate: () => {
+      ref.current?.timeScale(slow ? 1 : 0.25);
+      rate(!slow);
+    },
+  };
+}
+export function Transport({
+  clock: c,
+}: {
+  clock: ReturnType<typeof useClock>;
+}) {
+  return (
+    <div className="transport">
+      <button
+        aria-label={c.playing ? "Pause" : "Play"}
+        onClick={() =>
+          c.playing ? c.stop() : c.play(c.time === 1 ? 0 : c.time)
+        }
+      >
+        {c.playing ? <Pause /> : <Play />}
+      </button>
+      <input
+        aria-label="Frame"
+        type="range"
+        min="0"
+        max="1"
+        step=".001"
+        value={c.time ?? 0}
+        onChange={(e) => c.seek(+e.target.value)}
+      />
+      <button onClick={c.rate}>{c.slow ? "0.25×" : "1×"}</button>
+      <button
+        aria-label="Live interaction"
+        title="Return to interactive mode"
+        onClick={c.reset}
+      >
+        <RotateCcw />
+      </button>
+    </div>
+  );
+}
+export function Compare() {
+  const [tracks, update] = useState(
+    ["Linear", "Ease in-out", "Spring"].map((easing) => ({
+      id: "books",
+      o: { ...defaults, easing },
+    })),
+  );
+  const total = Math.max(...tracks.map((t) => t.o.duration)),
+    clock = useClock(total);
+  return (
+    <>
+      <Transport clock={clock} />
+      <div className="compare">
+        {tracks.map(({ o, id }, i) => {
+          let p = clamp(((clock.time ?? 0) * total) / o.duration);
+          function set(v: Settings, item = id) {
+            update(tracks.map((l, j) => (i === j ? { id: item, o: v } : l)));
+          }
+          return (
+            <div className="track" key={i}>
+              <select
+                aria-label="Effect"
+                value={id}
+                onChange={(e) => set(o, e.target.value)}
+              >
+                {items.map((n) => (
+                  <option key={n.id} value={n.id}>
+                    {n.name}
+                  </option>
+                ))}
+              </select>
+              <div className="canvas">
+                <Preview item={byId(id)} time={p} options={o} />
+              </div>
+              <Graph p={p} o={o} />
+              <Controls o={o} set={set} />
+            </div>
+          );
+        })}
+      </div>
+      <p>
+        Each graph plots eased progress against local time. Playback uses a
+        shared clock.
+      </p>
+    </>
+  );
+}
+const names = [
+  "Sibling displacement",
+  "Vertical lift",
+  "3D rotation",
+  "Dynamic shadow",
+  "Scale",
+];
+const initial = names.map((name, i) => ({
+  ...defaults,
+  name,
+  duration: [640, 610, 780, 610, 500][i],
+  delay: i === 2 ? 350 : 0,
+  amount: [48, 35, 68, 25, 108][i],
+  enabled: i !== 4,
+}));
+export function Lab() {
+  const [tracks, set] = useStore("lab-tracks", initial),
+    [active, select] = useState(names[0]),
+    [object, choose] = useStore("lab-object", "Book"),
+    [origin, pivot] = useStore("lab-origin", "center"),
+    [depth, perspective] = useStore("lab-depth", 700),
+    [spring, bounce] = useStore("lab-spring", true),
+    [trigger, mode] = useStore("lab-trigger", "Hover"),
+    [returning, reverse] = useState(false);
+  const idx = tracks.findIndex((t) => t.name === active),
+    current = tracks[idx],
+    enabled = tracks.filter((t) => t.enabled);
+  const total = Math.max(1, ...enabled.map((t) => t.duration + t.delay)),
+    clock = useClock(total),
+    p = clock.time ?? 0;
+  const edit = (delta: Partial<typeof current>) =>
+    set(tracks.map((t) => (t === current ? { ...t, ...delta } : t)));
+  const move = (dir: number) => {
+    const list = tracks.slice();
+    list.splice(idx, 1);
+    list.splice(idx + dir, 0, current);
+    set(list);
+  };
+  const value = (i: number) => {
+    let t = tracks.find((t) => t.name === names[i])!,
+      u = clamp((p * total - t.delay) / t.duration);
+    if (!t.enabled) return 0;
+    const progress =
+      returning && spring
+        ? 1 - ease(1 - u, { ...t, easing: "Spring" })
+        : ease(u, t);
+    return (
+      (((u === 0 ? 0 : u === 1 ? 1 : progress) * t.intensity) / 100) *
+      (t.amount - (i === 4 ? 100 : 0))
+    );
+  };
+  const activate = (on: boolean) => {
+    reverse(!on);
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) clock.seek(+on);
+    else clock.play(p, +on);
+  };
+  const summary =
+    "Create a " +
+    trigger.toLowerCase() +
+    "-activated " +
+    object.toLowerCase() +
+    " interaction. Use " +
+    depth +
+    "px perspective and " +
+    origin +
+    " transform origin. " +
+    enabled
+      .map(
+        (t, i) =>
+          i +
+          1 +
+          ". " +
+          t.name +
+          " " +
+          t.amount +
+          (t.name === names[2]
+            ? "° around Y"
+            : t.name === names[4]
+              ? "%"
+              : "px") +
+          " over " +
+          t.duration +
+          "ms starting at " +
+          t.delay +
+          "ms, " +
+          t.easing +
+          (t.easing === "Custom" ? " cubic-bezier(" + t.curve + ")" : "") +
+          ", intensity " +
+          t.intensity +
+          "%" +
+          (spring || t.easing === "Spring"
+            ? " (spring stiffness " +
+              t.stiffness +
+              ", damping " +
+              t.damping +
+              ", mass " +
+              t.mass +
+              ")"
+            : "") +
+          ".",
+      )
+      .join(" ") +
+    " Preserve hit targets and reverse on " +
+    (trigger === "Hover" ? "leave" : "second click") +
+    (spring ? " with spring physics." : ".");
+  const units = active === names[2] ? "°" : active === names[4] ? "%" : "px";
+  return (
+    <div className="lab">
+      <div>
+        <div className="row">
+          {[
+            ["Book", "Card", "Button"],
+            ["Hover", "Click"],
+          ].map((options, i) => (
+            <select
+              key={i}
+              aria-label={i ? "Trigger" : "Object"}
+              value={i ? trigger : object}
+              onChange={(e) =>
+                i ? mode(e.target.value) : choose(e.target.value)
+              }
+            >
+              {options.map((v) => (
+                <option key={v}>{v}</option>
+              ))}
+            </select>
+          ))}
+          <button
+            onClick={() => {
+              clock.reset();
+              set(initial);
+              select(names[0]);
+              pivot("center");
+              perspective(700);
+              bounce(true);
+              mode("Hover");
+              choose("Book");
+            }}
+          >
+            Reset all
+          </button>
+        </div>
+        <div className="canvas stage" style={{ perspective: depth }}>
+          {[-2, -1, 0, 1, 2].map((j, i) => (
+            <div
+              key={j}
+              className={"prop " + object}
+              style={{
+                background: [
+                  "#aa92ff",
+                  "#ff775d",
+                  "#d3f776",
+                  "#fbc764",
+                  "#85c2f2",
+                ][i],
+                transformOrigin: origin,
+                transform: j
+                  ? "translateX(" + Math.sign(j) * value(0) + "px)"
+                  : "translateY(" +
+                    -value(1) +
+                    "px) rotateY(" +
+                    value(2) +
+                    "deg) scale(" +
+                    (1 + value(4) / 100) +
+                    ")",
+                boxShadow: j
+                  ? "none"
+                  : "0 " +
+                    value(3) +
+                    "px " +
+                    Math.max(0, value(3) * 1.5) +
+                    "px #0009",
+              }}
+            >
+              {object === "Book" ? "Vol. 0" + (i + 1) : i + 1}
+            </div>
+          ))}
+          <button
+            aria-label="Activate object"
+            className="hit"
+            onPointerEnter={() => trigger === "Hover" && activate(true)}
+            onPointerLeave={() => trigger === "Hover" && activate(false)}
+            onClick={() => activate(p < 0.5)}
+          />
+        </div>
+        <Transport clock={clock} />
+        <h3>
+          Timeline · {Math.round(p * total)} / {total}ms
+        </h3>
+        {tracks.map((t) => (
+          <div
+            key={t.name}
+            className={"lane " + (active === t.name ? "active" : "")}
+          >
+            <input
+              type="checkbox"
+              aria-label={"Enable " + t.name}
+              checked={t.enabled}
+              onChange={() =>
+                set(
+                  tracks.map((r) =>
+                    r === t ? { ...t, enabled: !t.enabled } : r,
+                  ),
+                )
+              }
+            />
+            <button onClick={() => select(t.name)}>{t.name}</button>
+            <div>
+              <span
+                style={{
+                  left: (100 * t.delay) / total + "%",
+                  width: (100 * t.duration) / total + "%",
+                  opacity: t.enabled ? 1 : 0.15,
+                }}
+              />
+              <i style={{ left: 100 * p + "%" }} />
+            </div>
+          </div>
+        ))}
+        <div className="row">
+          <button
+            onClick={() => {
+              let offset = 0;
+              set(
+                tracks.map((t) => {
+                  let delay = offset;
+                  if (t.enabled) offset += t.duration;
+                  return { ...t, delay };
+                }),
+              );
+            }}
+          >
+            Sequence in order
+          </button>
+          <button onClick={() => set(tracks.map((t) => ({ ...t, delay: 0 })))}>
+            Run together
+          </button>
+        </div>
+        <p>{summary}</p>
+        <Copy label="Copy AI prompt" value={summary} />
+      </div>
+      <div className="properties">
+        <div className="row">
+          <strong>{active}</strong>
+          <button
+            aria-label="Move earlier"
+            disabled={!idx}
+            onClick={() => move(-1)}
+          >
+            <ArrowUp />
+          </button>
+          <button
+            aria-label="Move later"
+            disabled={idx === tracks.length - 1}
+            onClick={() => move(1)}
+          >
+            <ArrowDown />
+          </button>
+        </div>
+        <Slider
+          label={active}
+          value={current.amount}
+          change={(amount) => edit({ amount })}
+          min={units === "%" ? 50 : 0}
+          max={units === "°" ? 180 : units === "%" ? 175 : 100}
+          unit={units}
+        />
+        <Slider
+          label="Delay"
+          value={current.delay}
+          change={(delay) => edit({ delay })}
+          max={Math.max(3000, current.delay)}
+          step={10}
+          unit="ms"
+        />
+        <Controls o={current} set={edit} />
+        {spring && current.easing !== "Spring" && (
+          <details>
+            <summary>Return spring</summary>
+            {(["stiffness", "damping", "mass"] as const).map((name, i) => (
+              <Slider
+                key={name}
+                label={name}
+                min={[10, 1, 0.1][i]}
+                max={[500, 60, 5][i]}
+                step={i === 2 ? 0.1 : 1}
+                value={current[name]}
+                change={(v) => edit({ [name]: v })}
+              />
+            ))}
+          </details>
+        )}
+        <Slider
+          label="Perspective"
+          min={200}
+          max={1600}
+          step={10}
+          value={depth}
+          change={perspective}
+          unit="px"
+        />
+        <label>
+          Transform origin
+          <select value={origin} onChange={(e) => pivot(e.target.value)}>
+            {["center", "left", "right", "top", "bottom"].map((n) => (
+              <option key={n}>{n}</option>
+            ))}
+          </select>
+        </label>
+        <label>
+          <input
+            type="checkbox"
+            checked={spring}
+            onChange={() => bounce(!spring)}
+          />{" "}
+          Spring return
+        </label>
+      </div>
+    </div>
+  );
+}

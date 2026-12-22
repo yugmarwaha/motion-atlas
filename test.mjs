@@ -1,0 +1,259 @@
+import { chromium } from "playwright";
+import assert from "node:assert/strict";
+const browser = await chromium.launch({ channel: "chrome" });
+const context = await browser.newContext({
+  viewport: { width: 1440, height: 940 },
+  permissions: ["clipboard-read", "clipboard-write"],
+});
+const page = await context.newPage();
+const errors = [];
+page.setDefaultTimeout(6000);
+page.on("pageerror", (e) => {
+  errors.push(e.message);
+  console.error(e.message);
+});
+page.on("console", (m) => {
+  if (m.type() === "error") console.log(m.text());
+});
+await page.goto("http://127.0.0.1:5173");
+await page.waitForTimeout(1300);
+await page.screenshot({ path: "/tmp/gallery.png" });
+console.log(await page.locator("article").count());
+assert.equal(await page.locator("article").count(), 152);
+import { verify } from "./verify.mjs";
+await verify(page, browser);
+const spinner = page.getByLabel("Indeterminate spinner preview");
+await spinner.scrollIntoViewIfNeeded();
+await page.waitForTimeout(180);
+const moving = await spinner.innerHTML();
+await page.waitForTimeout(180);
+assert.notEqual(moving, await spinner.innerHTML());
+await page.evaluate(() => window.scrollTo(0, 0));
+await page.waitForTimeout(180);
+const stopped = await spinner.innerHTML();
+await page.waitForTimeout(180);
+assert.equal(stopped, await spinner.innerHTML());
+await page.locator(".quick").first().click();
+await page.waitForTimeout(100);
+const quick = await page.evaluate(() => navigator.clipboard.readText());
+assert.match(quick, /export default function MotionMagneticButton/);
+assert.match(quick, /"duration": 360/);
+for (const [q, title] of [
+  [
+    "Other cards should move away when I hover over one",
+    "Sibling displacement",
+  ],
+  ["The button should feel like it attracts my mouse", "Magnetic button"],
+  ["The element should bounce naturally before settling", "Spring physics"],
+  ["The image should appear as if a curtain is being lifted", "Image reveal"],
+  ["I want something similar to the MacBook dock", "Dock magnification"],
+  ["magntic", "Magnetic button"],
+]) {
+  await page.locator("header input").fill(q);
+  assert.equal(
+    await page.locator(".title strong").first().textContent(),
+    title,
+  );
+}
+await page.locator("header input").fill("");
+await page.locator(".title").first().click();
+await page.waitForTimeout(280);
+await page.screenshot({ path: "/tmp/detail.png" });
+await page.keyboard.press("Escape");
+await page.getByText("Laboratory", { exact: true }).first().click();
+await page.screenshot({ path: "/tmp/lab.png" });
+
+const button = (name) =>
+  page.getByRole("button", { name, exact: true }).first();
+const nav = async (name) =>
+  page.locator("nav button").filter({ hasText: name }).first().click();
+const frame = async (value) =>
+  page.locator("[aria-label=Frame]").evaluate((el, value) => {
+    Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      "value",
+    ).set.call(el, value);
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+  }, value);
+const snapshot = (loc) => loc.evaluate((c) => c.innerHTML);
+await frame(0.5);
+assert.match(
+  await page.locator(".prop").nth(2).getAttribute("style"),
+  /rotateY\([1-9]/,
+);
+await page.locator("label select").first().selectOption("Custom");
+const handle = page.locator(".curve circle").first(),
+  bounds = await handle.boundingBox();
+await page.mouse.move(bounds.x + 5, bounds.y + 5);
+await page.mouse.down();
+await page.mouse.move(bounds.x + 32, bounds.y + 23);
+await page.mouse.up();
+await button("Sequence in order").click();
+await button("Copy AI prompt").click();
+const clipboard = () => page.evaluate(() => navigator.clipboard.readText());
+await page.waitForTimeout(100);
+assert.match(await clipboard(), /cubic-bezier/);
+await nav("Compare");
+await frame(0.5);
+assert.equal(await page.locator(".track .pattern").count(), 3);
+await page.waitForTimeout(250);
+assert.notEqual(
+  await snapshot(page.locator(".track .pattern").first()),
+  await snapshot(page.locator(".track .pattern").last()),
+);
+await nav("Gallery");
+const first = page.locator("article .pattern").first();
+await page.waitForTimeout(450);
+const before = await snapshot(first);
+await first.hover({ position: { x: 80, y: 75 } });
+await page.waitForTimeout(420);
+assert.notEqual(before, await snapshot(first));
+await page.mouse.move(5, 5);
+await button("Save favorite").click();
+await page.locator(".title").first().click();
+const modal = page.locator("dialog");
+await modal.locator("input[type=range]").nth(1).press("ArrowRight");
+await button("Copy AI prompt").click();
+await page.waitForTimeout(100);
+assert.match(await clipboard(), /370ms/);
+await button("Code").click();
+await page.screenshot({ path: "/tmp/code.png" });
+const shown = await page.locator(".inspector pre").textContent();
+const download = page.waitForEvent("download");
+await button("Download TSX").click();
+const file = await download;
+assert.equal(
+  (await import("node:fs")).readFileSync(await file.path(), "utf8"),
+  shown,
+);
+await button("Copy code").click();
+await page.waitForTimeout(100);
+const example = await clipboard();
+assert.equal(shown, example);
+assert.match(example, /export default function MotionMagneticButton/);
+assert.match(example, /"duration": 370/);
+assert.doesNotMatch(example, /canvas/i);
+await button("Share link").click();
+await page.waitForTimeout(100);
+const url = await clipboard();
+await page.goto(url);
+await page.reload();
+await modal.waitFor();
+assert.equal(await modal.locator("output").first().textContent(), "370ms");
+await page.keyboard.press("Escape");
+await nav("Favorites");
+assert.equal(await page.locator("article").count(), 1);
+await page.locator(".title").first().click();
+page.once("dialog", (d) => d.accept("Reference"));
+await button("Add to collection").click();
+await button("Added to Reference").waitFor();
+page.once("dialog", (d) => d.accept("My spring"));
+await modal.locator("select").selectOption("Spring");
+await button("Save preset").click();
+await button("Reset").click();
+await button("My spring").click();
+assert.equal(await modal.locator("select").inputValue(), "Spring");
+await button("Fullscreen").click();
+await page.waitForFunction(() => document.fullscreenElement);
+await button("Fullscreen").click();
+await page.waitForFunction(() => !document.fullscreenElement);
+await page.keyboard.press("Escape");
+await nav("Collections");
+await button("Reference").click();
+assert.equal(await page.locator("article").count(), 1);
+await nav("Recently viewed");
+assert.ok((await page.locator("article").count()) > 0);
+await nav("Quiz");
+await page.locator(".quiz .row button").first().click();
+await button("Next question").click();
+assert.equal(await page.locator(".quiz .row button").count(), 4);
+await nav("Glossary");
+assert.equal(await page.locator(".term").count(), 152);
+await button("Change theme").click();
+await page.locator(".app.light").waitFor();
+await button("Change theme").click();
+await nav("Gallery");
+for (const name of ["Click", "Scroll", "Drag", "Hover", "All"])
+  await button(name).click();
+const layer = page.locator("article .pattern").nth(3);
+await layer.focus();
+const prior = await snapshot(layer);
+await page.keyboard.press("Enter");
+await page.waitForTimeout(750);
+assert.notEqual(prior, await snapshot(layer));
+const perf = await page.evaluate(async () => {
+  let samples = [];
+  for (let i = 0; i < 60; i++)
+    samples.push(await new Promise(requestAnimationFrame));
+  return Math.round(59000 / (samples.at(-1) - samples[0]));
+});
+console.log("Gallery requestAnimationFrame rate", perf);
+for (const width of [1280, 1024, 768, 390, 320]) {
+  await page.setViewportSize({ width, height: 844 });
+  if (width === 768) await page.locator(".closed").waitFor();
+  await page.waitForTimeout(380);
+  assert.ok(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  );
+  assert.ok(
+    await page
+      .locator(".filters button")
+      .evaluateAll((nodes) =>
+        nodes.every((el) => el.scrollWidth <= el.clientWidth + 1),
+      ),
+  );
+  await page.screenshot({ path: "/tmp/atlas-" + width + ".png" });
+}
+const phone = await browser.newPage({
+  isMobile: true,
+  hasTouch: true,
+  viewport: { width: 390, height: 844 },
+  reducedMotion: "reduce",
+});
+phone.on("pageerror", (e) => errors.push(e.message));
+await phone.goto("http://127.0.0.1:5173");
+const tile = phone.locator("article .pattern").first();
+await tile.waitFor();
+await phone.waitForTimeout(350);
+const initial = await snapshot(tile);
+await tile.tap({ position: { x: 90, y: 70 } });
+await phone.waitForTimeout(150);
+assert.notEqual(initial, await snapshot(tile));
+await phone.locator(".title").first().tap();
+await phone.waitForTimeout(250);
+await phone.screenshot({ path: "/tmp/mobile-detail.png" });
+assert.ok(
+  await phone
+    .locator("dialog")
+    .evaluate((el) => el.scrollWidth <= el.clientWidth),
+);
+assert.deepEqual(errors, []);
+await phone.getByRole("button", { name: "Code", exact: true }).tap();
+assert.ok(
+  await phone
+    .locator("dialog")
+    .evaluate((el) => el.scrollWidth <= el.clientWidth),
+);
+const production = await context.newPage();
+production.on("pageerror", (e) => errors.push(e.message));
+await production.route("https://motion.local/**", async (route) => {
+  const name = new URL(route.request().url()).pathname;
+  if (name === "/" || /^\/assets\/[a-z0-9_.-]+$/i.test(name))
+    await route.fulfill({
+      path: "dist" + (name === "/" ? "/index.html" : name),
+    });
+  else await route.abort();
+});
+await production.goto("https://motion.local/");
+await production.locator(".title").first().waitFor({ timeout: 5000 });
+assert.equal(await production.locator("article").count(), 152);
+await production.locator(".title").first().click();
+await production.getByRole("button", { name: "Code", exact: true }).click();
+assert.equal(await production.locator(".inspector pre").textContent(), quick);
+assert.deepEqual(errors, []);
+console.log(
+  "Production bundle, clipboard, TSX download, presets, gallery and mobile checks passed.",
+);
+await browser.close();
