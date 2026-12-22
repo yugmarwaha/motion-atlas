@@ -1,5 +1,7 @@
 # Motion Atlas
 
+[**Live demo on Vercel**](https://motion-atlas-rust.vercel.app/)
+
 A React and TypeScript gallery of 152 motion patterns in 14 categories. Search, playback and favorites work locally without a backend, token or account.
 
 ## Local development
