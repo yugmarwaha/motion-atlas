@@ -1251,24 +1251,13 @@ article:hover .canvas:after {
 .launch:focus-visible {
   opacity: 1;
 }
-.export-actions button:nth-child(2) {
+.copy-prompt {
   background: var(--accent);
   color: #151515;
   border-color: transparent;
 }
-.light .export-actions button:nth-child(2) {
+.light .copy-prompt {
   color: white;
-}
-.stack-note {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  font-size: 11px;
-  color: var(--muted);
-  margin-top: 10px;
-}
-.stack-note svg.lucide {
-  width: 14px;
 }
 @media (max-width: 1200px) {
   .app {
@@ -1395,87 +1384,6 @@ article:hover .canvas:after {
     gap: 1px;
   }
 }
-.code-tabs,
-.file,
-.install {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.code-tabs {
-  margin: 17px 0 12px;
-  gap: 5px;
-}
-.code-tabs > span,
-.file,
-.install {
-  font-size: 12px;
-  color: var(--muted);
-}
-.code-tabs > span,
-.file button,
-.install button {
-  margin-left: auto;
-}
-.code-tabs button {
-  padding: 7px 11px;
-  color: var(--muted);
-  background: none;
-  border: 0;
-}
-.code-tabs button[aria-pressed="true"] {
-  background: var(--hover);
-  color: var(--ink);
-}
-.code-tabs svg.lucide {
-  width: 15px;
-  height: 15px;
-}
-.inspector {
-  border-radius: 12px;
-  border: 1px solid var(--border);
-  overflow: hidden;
-  background: #101012;
-  color: #e3e2e1;
-}
-.file,
-.install {
-  padding: 6px 13px;
-  color: #bebec1;
-  background: #1d1d20;
-}
-.file {
-  font:
-    12px ui-monospace,
-    monospace;
-}
-.file button,
-.install button {
-  color: #f8f8f8;
-  background: #303032;
-  border-color: #ffffff18;
-}
-.inspector pre {
-  font:
-    12.5px/1.7 ui-monospace,
-    SFMono-Regular,
-    monospace;
-  white-space: pre;
-  margin: 0;
-  overflow: auto;
-  height: clamp(235px, 39vh, 450px);
-  padding: 19px;
-  scrollbar-color: #444 transparent;
-}
-.keyword {
-  color: #d7b3ff;
-}
-.num {
-  color: #ffae79;
-}
-.literal {
-  color: #a9dcb3;
-}
 .detail .big {
   height: clamp(245px, 36vh, 412px);
 }
@@ -1486,20 +1394,6 @@ article:hover .canvas:after {
   min-width: 0;
 }
 @media (max-width: 540px) {
-  .code-tabs > span {
-    font-size: 10px;
-  }
-  .code-tabs button {
-    padding: 6px;
-    font-size: 12px;
-  }
-  .file {
-    font-size: 10px;
-    overflow-wrap: anywhere;
-  }
-  .install {
-    flex-wrap: wrap;
-  }
   .detail .big {
     height: 230px;
   }
@@ -1545,13 +1439,45 @@ article:hover .canvas:after {
   .detail .properties {
     padding-top: 20px;
   }
-  .detail .code-tabs {
-    flex-wrap: wrap;
-  }
-  .detail .code-tabs > span {
-    margin: 0 0 0 auto;
-  }
-  .detail .export-actions button {
+  .detail .prompt-actions button {
     padding: 10px 8px;
   }
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.prompt-actions button {
+  min-height: 40px;
+}
+.copy-prompt {
+  font-weight: 600;
+}
+.copy-prompt:hover {
+  background: #ff8954;
+  color: #181412;
+}
+.prompt-preview {
+  margin-top: 15px;
+  color: var(--soft);
+}
+.prompt-preview summary {
+  font-size: 12px;
+}
+.prompt-preview summary:hover {
+  color: var(--ink);
+}
+.prompt-preview p {
+  padding: 14px 16px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  user-select: all;
+  overflow-wrap: anywhere;
 }

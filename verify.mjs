@@ -9,7 +9,8 @@ export async function verify(page, browser) {
   mkdirSync(root, { recursive: true });
   const records = await page.evaluate(async () => {
     const { items } = await import("/src/catalog.ts");
-    const { codeFor, initial, promptFor } = await import("/src/shared.tsx");
+    const { isolatedEffect } = await import("/tests/isolated-effect.ts");
+    const { initial, promptFor } = await import("/src/shared.tsx");
     return items.map((i, j) => {
       const settings = {
         ...initial(i),
@@ -22,7 +23,7 @@ export async function verify(page, browser) {
       return {
         ...i,
         settings,
-        code: codeFor(i, settings),
+        code: isolatedEffect(i, settings),
         prompt: promptFor(i, settings),
       };
     });
@@ -31,6 +32,11 @@ export async function verify(page, browser) {
   let imports = "";
   for (const [index, r] of records.entries()) {
     assert.doesNotMatch(r.code, /canvas|getContext|\.\.\/|\.\//i);
+    assert.ok(
+      r.prompt.includes(r.name) &&
+        r.prompt.includes(r.settings.easing) &&
+        r.prompt.includes(r.info),
+    );
     assert.match(r.prompt, /870ms/);
     assert.match(r.prompt, /93%/);
     writeFileSync(root + "/" + r.id + ".tsx", r.code);

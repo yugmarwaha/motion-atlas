@@ -27,12 +27,7 @@ import {
   Shapes,
   Search,
   Dices,
-  CodeXml,
-  Check,
   ArrowDownWideNarrow,
-  Download,
-  Eye,
-  FileCode2,
   Sun,
   Moon,
   PanelLeft,
@@ -59,7 +54,6 @@ import {
   useStore,
   byId,
   initial,
-  codeFor,
   promptFor,
   type Settings,
 } from "./shared";
@@ -220,37 +214,6 @@ function readLink() {
   } catch {
     return;
   }
-}
-function QuickCopy({ item }: { item: Item }) {
-  const [copied, mark] = useState(false);
-  const [failed, error] = useState(false);
-  return (
-    <button
-      className="icon quick"
-      aria-label={"Copy " + item.name + " code"}
-      title={copied ? "Copied" : "Copy React + TypeScript"}
-      onClick={async () => {
-        try {
-          await navigator.clipboard.writeText(codeFor(item, initial(item)));
-          mark(true);
-        } catch {
-          error(true);
-        }
-        setTimeout(() => {
-          mark(false);
-          error(false);
-        }, 1800);
-      }}
-    >
-      {failed ? (
-        <span role="status">Failed</span>
-      ) : copied ? (
-        <Check />
-      ) : (
-        <CodeXml />
-      )}
-    </button>
-  );
 }
 function TriggerLabel({ item }: { item: Item }) {
   const Icon = icons[categories.indexOf(item.category) + 8];
@@ -598,7 +561,11 @@ function App() {
                         <TriggerLabel item={i} />
                         {(list || q) && <p>{i.info}.</p>}
                       </button>
-                      <QuickCopy item={i} />
+                      <Copy
+                        label="Copy AI prompt"
+                        quickFor={i.name}
+                        value={promptFor(i, initial(i))}
+                      />
                       {bookmark(i.id)}
                     </div>
                   </article>
@@ -725,21 +692,9 @@ function Details({
       {},
     ),
     [added, mark] = useState(""),
-    [tab, switchTab] = useState("Preview"),
     frame = useRef<HTMLDivElement>(null),
     clock = useClock(o.duration);
-  const snippet = React.useMemo(() => codeFor(item, o), [item, o]);
-  const filename = snippet.match(/default function (\w+)/)?.[1] + ".tsx";
-  const download = () => {
-    const url = URL.createObjectURL(
-      new Blob([snippet], { type: "text/plain;charset=utf-8" }),
-    );
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = filename;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1200);
-  };
+  const prompt = promptFor(item, o);
   const url =
     location.href.split("#")[0] +
     "#" +
@@ -753,93 +708,33 @@ function Details({
             {star}
           </div>
           <p>Also called {item.aliases}</p>
-          <div className="code-tabs">
-            {["Preview", "Code"].map((n, i) => (
-              <button
-                key={n}
-                aria-pressed={tab === n}
-                onClick={() => {
-                  clock.stop();
-                  switchTab(n);
-                }}
-              >
-                {i ? <CodeXml /> : <Eye />}
-                {n}
-              </button>
-            ))}
-            <span>React · TypeScript · Motion</span>
+          <div className="canvas big" ref={frame}>
+            <Preview item={item} options={o} time={clock.time} large />
+            <button
+              className="icon full"
+              aria-label="Fullscreen"
+              onClick={() =>
+                document.fullscreenElement
+                  ? document.exitFullscreen()
+                  : frame.current?.requestFullscreen()
+              }
+            >
+              <Maximize2 />
+            </button>
           </div>
-          {tab === "Preview" ? (
-            <>
-              <div className="canvas big" ref={frame}>
-                <Preview item={item} options={o} time={clock.time} large />
-                <button
-                  className="icon full"
-                  aria-label="Fullscreen"
-                  onClick={() =>
-                    document.fullscreenElement
-                      ? document.exitFullscreen()
-                      : frame.current?.requestFullscreen()
-                  }
-                >
-                  <Maximize2 />
-                </button>
-              </div>
-              <Transport clock={clock} />
-            </>
-          ) : (
-            <div className="inspector">
-              <div className="file">
-                <FileCode2 />
-                {filename}
-                <button
-                  className="icon"
-                  aria-label="Download TSX"
-                  onClick={download}
-                >
-                  <Download />
-                </button>
-              </div>
-              <pre tabIndex={0}>
-                <code>
-                  {snippet
-                    .split(
-                      /("[^\n"]*"|\b(?:const|return|export|default|function|type|import|from|if|else|true|false)\b|\b\d+(?:\.\d+)?\b)/g,
-                    )
-                    .map((s, i) =>
-                      i % 2 ? (
-                        <span
-                          key={i}
-                          className={
-                            s[0] === '"'
-                              ? "literal"
-                              : /^\d/.test(s)
-                                ? "num"
-                                : "keyword"
-                          }
-                        >
-                          {s}
-                        </span>
-                      ) : (
-                        s
-                      ),
-                    )}
-                </code>
-              </pre>
-              <div className="install">
-                <code>npm install motion</code>
-                <Copy label="Copy command" value="npm install motion" />
-              </div>
-            </div>
-          )}
+          <Transport clock={clock} />
           <p>
             {item.trigger} · {item.info}. Use for {item.use.toLowerCase()}.
           </p>
-          <div className="row export-actions">
-            <Copy label="Copy AI prompt" value={promptFor(item, o)} />
-            <Copy label="Copy code" value={snippet} />
+          <div className="row prompt-actions">
+            <Copy label="Copy AI prompt" value={prompt} />
+
             <Copy label="Share link" value={url} />
           </div>
+          <details className="prompt-preview">
+            <summary>Preview AI prompt</summary>
+            <p>{prompt}</p>
+          </details>
           <h3>Related effects</h3>
           <div className="row">
             {related(item).map((i) => (

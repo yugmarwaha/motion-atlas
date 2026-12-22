@@ -36,8 +36,8 @@ assert.equal(stopped, await spinner.innerHTML());
 await page.locator(".quick").first().click();
 await page.waitForTimeout(100);
 const quick = await page.evaluate(() => navigator.clipboard.readText());
-assert.match(quick, /export default function MotionMagneticButton/);
-assert.match(quick, /"duration": 360/);
+assert.match(quick, /Implement Magnetic button/);
+assert.match(quick, /360ms/);
 for (const [q, title] of [
   [
     "Other cards should move away when I hover over one",
@@ -116,23 +116,15 @@ await modal.locator("input[type=range]").nth(1).press("ArrowRight");
 await button("Copy AI prompt").click();
 await page.waitForTimeout(100);
 assert.match(await clipboard(), /370ms/);
-await button("Code").click();
-await page.screenshot({ path: "/tmp/code.png" });
-const shown = await page.locator(".inspector pre").textContent();
-const download = page.waitForEvent("download");
-await button("Download TSX").click();
-const file = await download;
 assert.equal(
-  (await import("node:fs")).readFileSync(await file.path(), "utf8"),
-  shown,
+  await page.getByText(/^(Copy code|Code|Download TSX)$/).count(),
+  0,
 );
-await button("Copy code").click();
-await page.waitForTimeout(100);
-const example = await clipboard();
-assert.equal(shown, example);
-assert.match(example, /export default function MotionMagneticButton/);
-assert.match(example, /"duration": 370/);
-assert.doesNotMatch(example, /canvas/i);
+await page.getByText("Preview AI prompt").click();
+assert.equal(
+  await modal.locator(".prompt-preview p").textContent(),
+  await clipboard(),
+);
 await button("Share link").click();
 await page.waitForTimeout(100);
 const url = await clipboard();
@@ -230,7 +222,7 @@ assert.ok(
     .evaluate((el) => el.scrollWidth <= el.clientWidth),
 );
 assert.deepEqual(errors, []);
-await phone.getByRole("button", { name: "Code", exact: true }).tap();
+await phone.getByText("Preview AI prompt").tap();
 assert.ok(
   await phone
     .locator("dialog")
@@ -250,10 +242,14 @@ await production.goto("https://motion.local/");
 await production.locator(".title").first().waitFor({ timeout: 5000 });
 assert.equal(await production.locator("article").count(), 152);
 await production.locator(".title").first().click();
-await production.getByRole("button", { name: "Code", exact: true }).click();
-assert.equal(await production.locator(".inspector pre").textContent(), quick);
+await production.getByText("Preview AI prompt").click();
+assert.equal(
+  await production.locator(".prompt-preview p").textContent(),
+  quick,
+);
+assert.equal(await production.locator(".quick").count(), 152);
 assert.deepEqual(errors, []);
 console.log(
-  "Production bundle, clipboard, TSX download, presets, gallery and mobile checks passed.",
+  "Production bundle, clipboard, AI prompts, presets, gallery and mobile checks passed.",
 );
 await browser.close();

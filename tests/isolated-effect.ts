@@ -1,9 +1,10 @@
-import type { Item } from "./catalog";
-import { spec } from "./effects";
-import type { Timing } from "./effects/runtime";
-import runtime from "./effects/runtime.tsx?raw";
-import art from "./effects/art.tsx?raw";
-import patterns from "./effects/patterns.tsx?raw";
+// Test-only fixture for rendering the same effect outside the gallery stylesheet.
+import type { Item } from "../src/catalog";
+import { spec } from "../src/effects";
+import type { Timing } from "../src/effects/runtime";
+import runtime from "../src/effects/runtime.tsx?raw";
+import art from "../src/effects/art.tsx?raw";
+import patterns from "../src/effects/patterns.tsx?raw";
 
 // One top-level export per declaration. Resolve dependencies recursively so
 // snippets never need a project-local import or the rest of the gallery.
@@ -14,7 +15,7 @@ for (const source of [runtime, art, patterns]) {
     if (name) declarations.set(name, block.trim().slice(7));
   }
 }
-export function codeFor(item: Item, settings: Timing) {
+export function isolatedEffect(item: Item, settings: Timing) {
   const { design, interaction, style } = spec(item);
   const selected = new Set<string>();
   function include(key: string) {

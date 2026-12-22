@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { ease } from "./effects/runtime";
 import { Effect } from "./effects";
-export { codeFor } from "./export";
+import { Sparkles, Check, Link2, AlertCircle } from "lucide-react";
 import { type Item, items } from "./catalog";
 export const defaults = {
   duration: 1200,
@@ -291,21 +291,53 @@ export function Graph({ o, p }: { o: Settings; p: number }) {
     </svg>
   );
 }
-export function Copy({ value, label }: { value: string; label: string }) {
-  const [msg, set] = useState("");
+export function Copy({
+  value,
+  label,
+  quickFor,
+}: {
+  value: string;
+  label: string;
+  quickFor?: string;
+}) {
+  const [status, setStatus] = useState("");
+  const Icon =
+    status === "Copied"
+      ? Check
+      : status
+        ? AlertCircle
+        : label === "Share link"
+          ? Link2
+          : Sparkles;
   return (
     <button
+      type="button"
+      className={
+        quickFor
+          ? "icon quick"
+          : label === "Share link"
+            ? "share"
+            : "copy-prompt"
+      }
+      aria-label={quickFor ? "Copy AI prompt for " + quickFor : label}
+      title={status || label}
       onClick={async () => {
         try {
           await navigator.clipboard.writeText(value);
-          set("Copied ✓");
+          setStatus("Copied");
         } catch {
-          set("Copy failed");
+          setStatus("Copy failed");
         }
-        setTimeout(() => set(""), 1600);
+        setTimeout(() => setStatus(""), 1600);
       }}
     >
-      {msg || label}
+      <Icon aria-hidden="true" />
+      <span
+        aria-live="polite"
+        className={quickFor ? "visually-hidden" : undefined}
+      >
+        {status || label}
+      </span>
     </button>
   );
 }
