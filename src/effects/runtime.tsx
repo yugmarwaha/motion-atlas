@@ -35,26 +35,46 @@ export type Frame = {
   children?: React.ReactNode;
 };
 export const clamp = (n: number, a = 0, b = 1) => Math.min(b, Math.max(a, n));
+/** Distance left after s seconds, per unit of starting distance and speed. */
+export function springAt(
+  s: number,
+  o: Pick<Timing, "stiffness" | "damping" | "mass">,
+) {
+  const d = o.damping / (2 * o.mass),
+    q = d * d - o.stiffness / o.mass,
+    b = Math.sqrt(Math.abs(q));
+  if (q > 0) {
+    const slow = Math.exp((b - d) * s),
+      fast = Math.exp((-b - d) * s),
+      speed = (slow - fast) / (2 * b);
+    return { distance: (slow + fast) / 2 + d * speed, speed };
+  }
+  const decay = Math.exp(-d * s),
+    speed = decay * (b ? Math.sin(b * s) / b : s);
+  return { distance: decay * Math.cos(b * s) + d * speed, speed };
+}
+/**
+ * Milliseconds one transition plays for. A spring outlasts a short duration
+ * until under 0.5% of its travel is left. That distance never exceeds
+ * (1 + x) * exp(-x) with x = decay * seconds, which reaches 0.5% at x = 7.43.
+ * Nearly undamped springs would ring for a minute, so stop at ten seconds.
+ */
+export function playtime(o: Timing) {
+  if (o.easing !== "Spring") return o.duration;
+  const d = o.damping / (2 * o.mass),
+    q = d * d - o.stiffness / o.mass;
+  const decay = q > 0 ? d - Math.sqrt(q) : d;
+  return Math.max(o.duration, Math.min(10000, Math.ceil(7430 / decay)));
+}
+/** Fades what is left of a spring over its last fifth so it lands exactly. */
+export function landing(p: number) {
+  const u = clamp((1 - p) * 5);
+  return u * u * (3 - 2 * u);
+}
 export function ease(p: number, o: Timing) {
   if (o.easing === "Linear") return p;
-  if (o.easing === "Spring") {
-    const w = Math.sqrt(o.stiffness / o.mass),
-      z = o.damping / (2 * w * o.mass),
-      t = p * (o.duration / 1000),
-      b = Math.sqrt(Math.abs(1 - z * z)),
-      v = b * w * t;
-    if (z > 1)
-      return (
-        1 -
-        ((z + b) * Math.exp((-z + b) * w * t) -
-          (z - b) * Math.exp((-z - b) * w * t)) /
-          (2 * b)
-      );
-    return (
-      1 -
-      Math.exp(-z * w * t) * (Math.cos(v) + (b ? (z * Math.sin(v)) / b : w * t))
-    );
-  }
+  if (o.easing === "Spring")
+    return 1 - springAt((p * playtime(o)) / 1000, o).distance * landing(p);
   const [x, y, u, v] =
     o.easing === "Custom"
       ? o.curve
@@ -378,10 +398,12 @@ export function Surface({
   const reduced = !!useReducedMotion();
   const live = visible && !disabled && progress == null;
   const options = { ...settings, ...timing };
-  const duration = Math.max(1, options.duration);
+  const { easing, stiffness, damping, mass } = options;
+  const duration = Math.max(1, playtime(options));
   const [scale, resize] = React.useState(1);
-  const [elapsed, update] = React.useState(0);
+  const [frame, update] = React.useState<{ p: number; t?: number }>({ p: 0 });
   const value = React.useRef(0);
+  const position = React.useRef({ t: 0, speed: 0 });
   const [pointer, setPointer] = React.useState({
     x: 38,
     y: 14,
@@ -412,17 +434,48 @@ export function Surface({
   const stop = React.useCallback(() => {
     running.current?.stop();
     running.current = null;
+    position.current.speed = 0;
   }, []);
   const seek = React.useCallback((n: number) => {
     value.current = n;
-    update(n);
+    position.current = { t: n, speed: 0 };
+    update({ p: n, t: n });
   }, []);
   const play = React.useCallback(
     (to: number, loop = false) => {
+      const { t: start, speed } = position.current;
       stop();
       if (!live) return;
       if (reduced) {
         seek(to);
+        return;
+      }
+      if (easing === "Spring" && !loop) {
+        // Start from wherever the effect is now, keeping its speed, so that a
+        // reversal or another scroll step neither jumps nor starts from rest.
+        const seconds = duration / 1000;
+        if (start === to && !speed) return seek(to);
+        let last = 0;
+        running.current = animate(0, seconds, {
+          duration: seconds,
+          ease: "linear",
+          onUpdate: (s) => {
+            if (s >= seconds) return seek(to);
+            const left = springAt(s, { stiffness, damping, mass });
+            const t =
+              to +
+              ((start - to) * left.distance + speed * left.speed) *
+                landing(s / seconds);
+            position.current = {
+              t,
+              speed: s > last ? (t - position.current.t) / (s - last) : speed,
+            };
+            last = s;
+            // Effects read exactly 0 as idle, so stay above it while moving.
+            value.current = clamp(t, 0.001);
+            update({ p: value.current, t });
+          },
+        });
         return;
       }
       if (loop) seek(0);
@@ -432,10 +485,15 @@ export function Surface({
         repeat: loop ? Infinity : 0,
         repeatType: "reverse",
         repeatDelay: 0.65,
-        onUpdate: seek,
+        onUpdate: loop
+          ? (n) => {
+              value.current = n;
+              update({ p: n });
+            }
+          : seek,
       });
     },
-    [live, duration, reduced, stop, seek],
+    [live, duration, easing, stiffness, damping, mass, reduced, stop, seek],
   );
   React.useEffect(() => {
     if (!live) stop();
@@ -462,8 +520,11 @@ export function Surface({
     stop,
     duration,
   });
-  const p = clamp(progress ?? elapsed),
-    t = ease(p, options),
+  const p = clamp(progress ?? frame.p),
+    t =
+      progress == null && easing === "Spring" && frame.t != null
+        ? frame.t
+        : ease(p, options),
     k = options.intensity / 100;
   React.useEffect(() => {
     onProgress?.(p);

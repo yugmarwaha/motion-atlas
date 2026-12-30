@@ -59,6 +59,7 @@ import {
 } from "./shared";
 import { Lab, Compare, Transport, useClock } from "./studio";
 import { ErrorBoundary } from "./boundary";
+import { playtime } from "./effects/runtime";
 import "./style.css";
 const sections = [
   "Gallery",
@@ -701,7 +702,7 @@ function Details({
     ),
     [added, mark] = useState(""),
     frame = useRef<HTMLDivElement>(null),
-    clock = useClock(o.duration);
+    clock = useClock(playtime(o));
   const prompt = promptFor(item, o);
   const url =
     location.href.split("#")[0] +

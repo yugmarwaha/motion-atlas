@@ -164,6 +164,71 @@ assert.equal(await page.locator(".term").count(), 152);
 await button("Change theme").click();
 await page.locator(".app.light").waitFor();
 await button("Change theme").click();
+const spring = {
+  duration: 300,
+  easing: "Spring",
+  intensity: 100,
+  curve: [0.2, 0.8, 0.4, 1],
+  stiffness: 50,
+  damping: 12,
+  mass: 1,
+};
+const unsettled = await page.evaluate(async (base) => {
+  const { ease, playtime } = await import("/src/effects/runtime.tsx");
+  const failures = [];
+  for (const stiffness of [10, 150, 500])
+    for (const damping of [1, 12, 60])
+      for (const mass of [0.1, 1, 5])
+        for (const duration of [100, 700, 4000]) {
+          const o = { ...base, stiffness, damping, mass, duration };
+          if (
+            ease(0, o) !== 0 ||
+            ease(1, o) !== 1 ||
+            Math.abs(ease(0.999, o) - 1) > 0.001 ||
+            playtime(o) < duration
+          )
+            failures.push(o);
+        }
+  return failures;
+}, spring);
+assert.deepEqual(unsettled, []);
+const thumb = () =>
+  modal
+    .locator(".pattern span")
+    .last()
+    .evaluate((el) => +el.style.transform.match(/-?[\d.]+/)[0]);
+await page.goto(
+  "http://127.0.0.1:5173/#" +
+    encodeURIComponent(JSON.stringify({ id: "toggle", o: spring })),
+);
+await page.reload();
+await modal.waitFor();
+await modal.locator(".pattern").click();
+await page.waitForTimeout(2200);
+assert.equal(await thumb(), 21.5);
+await modal.locator(".pattern").click();
+await page.waitForTimeout(2200);
+assert.equal(await thumb(), -21.5);
+await page.keyboard.press("Escape");
+await nav("Laboratory");
+await button("Reset all").click();
+const lift = () =>
+  page
+    .locator(".prop")
+    .nth(2)
+    .evaluate((el) => el.style.transform);
+const resting = await lift();
+await page.locator(".hit").hover();
+await page.waitForTimeout(1700);
+assert.equal(await lift(), "translateY(-35px) rotateY(68deg) scale(1)");
+await page.mouse.move(5, 5);
+await page.waitForTimeout(2200);
+assert.equal(await lift(), resting);
+await page.locator(".properties select").first().selectOption("Spring");
+await page.locator(".transport button").first().click();
+await page.waitForTimeout(1900);
+assert.equal(await lift(), "translateY(-35px) rotateY(68deg) scale(1)");
+await button("Reset all").click();
 await nav("Gallery");
 for (const name of ["Click", "Scroll", "Drag", "Hover", "All"])
   await button(name).click();
