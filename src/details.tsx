@@ -9,7 +9,9 @@ import {
   X,
 } from "lucide-react";
 import { related, type Item } from "./catalog";
-import { playtime } from "./effects/timing";
+import { costOf, meaning } from "./cost";
+import { reduced } from "./effects/reduced";
+import { clamp, playtime } from "./effects/timing";
 import { promptFor } from "./prompts";
 import { syncPath } from "./router";
 import { effectPath, embedPath } from "./routes";
@@ -21,6 +23,7 @@ import {
   StackContext,
   StackPicker,
   initial,
+  timingControls,
   useStore,
   type Settings,
 } from "./shared";
@@ -91,7 +94,11 @@ export function Details({
     ),
     [added, mark] = useState(""),
     frame = useRef<HTMLDivElement>(null),
-    clock = useClock(playtime(o));
+    [calm, still] = useState(false);
+  const length = playtime(o),
+    wait = timingControls(item).delay ? o.delay : 0,
+    clock = useClock(wait + length);
+  const cost = costOf(item);
   const prompt = promptFor(item, o, stack);
   const path = effectPath(item, o);
   useEffect(() => syncPath(path), [path]);
@@ -108,7 +115,17 @@ export function Details({
         </div>
         <p>Also called {item.aliases}</p>
         <div className="canvas big" ref={frame}>
-          <Preview item={item} options={o} time={clock.time} large />
+          <Preview
+            item={item}
+            options={o}
+            time={
+              calm || clock.time == null
+                ? undefined
+                : clamp((clock.time * (wait + length) - wait) / length)
+            }
+            reduced={calm || undefined}
+            large
+          />
           <button
             className="icon full"
             aria-label="Fullscreen"
@@ -121,9 +138,36 @@ export function Details({
             <Maximize2 />
           </button>
         </div>
-        <Transport clock={clock} />
+        {calm ? (
+          <p className="notice calm" role="status">
+            <strong>Reduced motion:</strong> {reduced[item.id].text}.
+            {reduced[item.id].alternative.mode !== "still" && " Try it above."}
+          </p>
+        ) : (
+          <Transport clock={clock} />
+        )}
+        <label className="switch">
+          <input
+            type="checkbox"
+            checked={calm}
+            onChange={() => {
+              clock.reset();
+              still(!calm);
+            }}
+          />
+          Preview reduced motion
+        </label>
         <p>
           {item.trigger} · {item.info}. Use for {item.use.toLowerCase()}.
+        </p>
+        <p className="cost">
+          <strong className={cost.level.toLowerCase()}>
+            {cost.level === "Compositor" ? "Compositor only" : cost.level}
+          </strong>{" "}
+          {cost.properties.length
+            ? `Animates ${cost.properties.join(", ")}. ${meaning[cost.level]}.`
+            : "Swaps its content once and animates nothing."}
+          {cost.tip && ` ${cost.tip}.`}
         </p>
         <div className="row prompt-actions">
           <StackPicker />
@@ -160,7 +204,7 @@ export function Details({
           <SlidersHorizontal />
           Properties
         </h3>
-        <Controls o={o} set={set} />
+        <Controls o={o} set={set} item={item} />
         <button
           onClick={() => {
             set(initial(item));
@@ -180,7 +224,7 @@ export function Details({
           Save preset
         </button>
         {Object.entries(presets).map(([n, v]) => (
-          <button key={n} onClick={() => set(v)}>
+          <button key={n} onClick={() => set({ ...initial(item), ...v })}>
             {n}
           </button>
         ))}

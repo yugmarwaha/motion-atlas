@@ -24,6 +24,7 @@ export function isolatedEffect(item: Item, settings: Timing) {
     if (!declaration || selected.has(key)) return;
     selected.add(key);
     for (const token of declaration
+      .replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*/gm, "")
       .replace(/(["'])(?:\\.|(?!\1).)*\1/g, "")
       .match(/\b[A-Za-z_]\w*/g) ?? [])
       include(token);
@@ -59,7 +60,8 @@ export default function ${component}(props: EffectProps) {
       label=${JSON.stringify(item.name)}
       background=${JSON.stringify(style.background)}
       cursor=${JSON.stringify(style.cursor)}
-      drag={${style.drag}}
+            drag={${style.drag}}
+      alternative={${JSON.stringify(style.alternative)}}
       {...props}
     />
   );

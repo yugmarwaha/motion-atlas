@@ -74,7 +74,7 @@ export function pages(): Plugin {
       ];
       for (const route of sections) write(route, pagePath(route));
       const addresses = [
-        ...sections.slice(0, categories.length + 5).map(pagePath),
+        ...sections.slice(0, categories.length + 6).map(pagePath),
         ...items.map((item) => effectPath(item)),
       ];
       writeFileSync(

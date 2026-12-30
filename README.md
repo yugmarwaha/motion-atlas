@@ -12,6 +12,10 @@ Use Node 22.18+ and npm. Run `npm ci` and `npm run dev` to start [Motion Atlas](
 
 Interact with a card or focus it and press Enter or Space. The sparkle icon copies an AI prompt with the default settings. Open an effect to customize its timing, easing and intensity. Preview AI prompt shows the exact text that Copy AI prompt sends to the clipboard.
 
+Hover, click and automatic effects also have an exit duration and a delay, and staggered ones have a stagger control. Preview reduced motion shows what the effect does for people who ask for less movement, without changing a system setting, and the prompt includes that alternative. The performance line lists what the effect changes on every frame and whether that costs layout or paint work.
+
+Easings is a library of curves and springs. Each one plays on its own card and copies as cubic-bezier, linear(), a Motion transition or GSAP options. The Easing menu of every effect lists the same curves.
+
 Use the circular arrow beside the timeline to return to direct interaction. Every effect, category and search has its own address, so Back, new tabs and bookmarks work. Share links store only the settings you changed in the query string, and Compare and the Laboratory have share links too. Copy embed gives you an iframe of the live effect. Older hash links still open. Collections, presets, favorites and preferences stay in local storage. Saved items renames, deletes, exports and imports them.
 
 Choose React + Motion, CSS, GSAP, Tailwind or Vue in the stack picker. Every copied prompt then describes how to build the effect in that stack, with the exact timing in its syntax. Search understands common synonyms such as modal, throbber or sidebar, and the tags in an effect open related searches.
@@ -28,4 +32,4 @@ With Google Chrome installed and the development server running, run `npm run li
 
 ## Adding a pattern
 
-Add a row in src/catalog.ts, an exported React function in src/effects/patterns.tsx, a description of its elements, sizes and motion in src/prompts.ts, tags in src/search.ts and, when needed, a trigger or design mapping in src/effects/spec.ts. Keep shared declarations as named top-level exports so the isolated visual tests can resolve their dependencies. Run `npm run cards -- <id>` with the development server running to render its share image into public/cards. Update the registry count assertions and verify the output in isolation.
+Add a row in src/catalog.ts, an exported React function in src/effects/patterns.tsx, a description of its elements, sizes and motion in src/prompts.ts, tags in src/search.ts, a reduced motion alternative in src/effects/reduced.ts, the properties it animates in src/cost.ts and, when needed, a trigger or design mapping in src/effects/spec.ts. Keep shared declarations as named top-level exports so the isolated visual tests can resolve their dependencies. Run `npm run cards -- <id>` with the development server running to render its share image into public/cards. Update the registry count assertions and verify the output in isolation.

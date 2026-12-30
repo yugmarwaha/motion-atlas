@@ -12,6 +12,7 @@ import {
   Graph,
   defaults,
   byId,
+  timingControls,
   useStore,
   type Settings,
 } from "./shared";
@@ -120,7 +121,10 @@ export function Compare() {
   useEffect(() => {
     if (path !== original) syncPath(path);
   }, [path, original]);
-  const total = Math.max(...tracks.map((t) => playtime(t.o))),
+  const waits = tracks.map((t) =>
+    timingControls(byId(t.id)).delay ? t.o.delay : 0,
+  );
+  const total = Math.max(...tracks.map((t, i) => waits[i] + playtime(t.o))),
     clock = useClock(total);
   return (
     <>
@@ -130,7 +134,7 @@ export function Compare() {
       </div>
       <div className="compare">
         {tracks.map(({ o, id }, i) => {
-          let p = clamp(((clock.time ?? 0) * total) / playtime(o));
+          let p = clamp(((clock.time ?? 0) * total - waits[i]) / playtime(o));
           function set(v: Settings, item = id) {
             update(tracks.map((l, j) => (i === j ? { id: item, o: v } : l)));
           }
@@ -151,7 +155,7 @@ export function Compare() {
                 <Preview item={byId(id)} time={p} options={o} />
               </div>
               <Graph p={p} o={o} />
-              <Controls o={o} set={set} />
+              <Controls o={o} set={set} item={byId(id)} exits={false} />
             </div>
           );
         })}
@@ -195,7 +199,8 @@ function readSetup(url: URL): Setup | undefined {
   try {
     const raw = JSON.parse(url.searchParams.get("setup") ?? "") as Setup;
     const tracks = raw.tracks.map((t) => {
-      const o = readSettings(t),
+      // The Laboratory has its own, longer delays.
+      const o = readSettings({ ...t, delay: 0 }),
         within = (n: number, max: number) =>
           Number.isFinite(n) && n >= 0 && n <= max;
       if (!o || !within(t.delay, 60000) || !within(t.amount, 180))

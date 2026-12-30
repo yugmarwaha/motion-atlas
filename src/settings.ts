@@ -8,6 +8,9 @@ export const defaults = {
   stiffness: 150,
   damping: 12,
   mass: 1,
+  exit: 0,
+  delay: 0,
+  stagger: 100,
 };
 export type Settings = typeof defaults;
 export const easings = [
@@ -42,7 +45,15 @@ export function readSettings(raw: unknown): Settings | undefined {
     // CSS rejects a curve that goes back in time.
     [o.curve[0], o.curve[2]].every((x) => x >= 0 && x <= 1) &&
     easings.includes(o.easing!)
-  )
+  ) {
+    // Files and links from before these settings existed do not have them.
+    const { exit = 0, delay = 0, stagger = 100 } = o;
+    if (
+      ![exit, delay, stagger].every(
+        (n) => Number.isFinite(n) && n >= 0 && n <= 4000,
+      )
+    )
+      return;
     // Copy known values only, so a file or link cannot add anything else.
     return {
       duration: o.duration!,
@@ -52,7 +63,11 @@ export function readSettings(raw: unknown): Settings | undefined {
       stiffness: o.stiffness!,
       damping: o.damping!,
       mass: o.mass!,
+      exit,
+      delay,
+      stagger,
     };
+  }
 }
 
 const numbers = [
@@ -61,6 +76,9 @@ const numbers = [
   "stiffness",
   "damping",
   "mass",
+  "exit",
+  "delay",
+  "stagger",
 ] as const;
 const plain = (text: string) => text.toLowerCase().replaceAll(" ", "-");
 

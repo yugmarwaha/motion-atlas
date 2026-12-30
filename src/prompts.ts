@@ -1,6 +1,9 @@
 import type { Item } from "./catalog";
 import { spec } from "./effects/spec";
 import { playtime, type Timing } from "./effects/timing";
+import { costBrief } from "./cost";
+import { reduced } from "./effects/reduced";
+import { timingControls } from "./effects/spec";
 import { stackBrief, stacks, stackTiming, type Stack } from "./stacks";
 
 type Scale = {
@@ -390,7 +393,9 @@ export function promptFor(i: Item, o: Timing, stack: Stack = stacks[0]) {
       : o.easing === "Spring"
         ? ` stiffness ${o.stiffness}, damping ${o.damping}, mass ${o.mass}`
         : "");
-  const length = playtime(o);
+  const length = playtime(o),
+    uses = timingControls(i),
+    lower = (text: string) => text[0].toLowerCase() + text.slice(1);
   return (
     `Implement ${i.name} (${i.aliases}). ${i.info}. ` +
     `${details[i.id](scale(o.intensity / 100))} ` +
@@ -399,7 +404,18 @@ export function promptFor(i: Item, o: Timing, stack: Stack = stacks[0]) {
     (length > o.duration
       ? `Let the spring run on until it settles exactly on its target, about ${length}ms. `
       : "") +
+    (uses.delay && o.delay ? `Wait ${o.delay}ms before entering. ` : "") +
+    (uses.exit && o.exit && o.easing !== "Spring"
+      ? `Play the way back along the same curve in ${o.exit}ms. `
+      : "") +
+    (uses.stagger && o.stagger != null && o.stagger !== 100
+      ? o.stagger
+        ? `Set the gap between items to ${o.stagger}% of the gap described above and adjust the time each one takes, so the last still finishes at the same moment. `
+        : "Start all the items together instead of one after another. "
+      : "") +
     `${stackTiming(stack, o)} ${stackBrief(stack, spec(i).interaction)} ` +
-    "Preserve hit targets and respect prefers-reduced-motion."
+    `${costBrief(i)} ` +
+    `When prefers-reduced-motion is set, ${lower(reduced[i.id].text)}. ` +
+    "Preserve hit targets."
   );
 }
