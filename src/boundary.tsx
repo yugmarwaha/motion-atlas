@@ -27,6 +27,12 @@ export class ErrorBoundary extends Component<
           // Damaged saved data would otherwise fail again on every reload.
           <button
             onClick={() => {
+              if (
+                !window.confirm(
+                  "Delete all saved favorites, collections, presets and preferences? This cannot be undone.",
+                )
+              )
+                return;
               try {
                 localStorage.clear();
               } catch {

@@ -132,6 +132,18 @@ export async function urls(browser, origin) {
   await page.getByRole("button", { name: "Browse gallery" }).click();
   await at("/");
 
+  // Names that every object inherits are not collections.
+  await page.evaluate(() =>
+    localStorage.setItem("collections", '{"Mine":["magnet"]}'),
+  );
+  for (const name of ["constructor", "toString", "__proto__", "Mine"]) {
+    await page.goto(`${origin}/collections?name=${name}`);
+    await page.locator("article").first().waitFor();
+    assert.equal(await page.locator("article").count(), 1, name);
+  }
+  await page.evaluate(() => localStorage.removeItem("collections"));
+  await page.goto(origin + "/");
+
   // Links are real, so they open in a new tab.
   const [tab] = await Promise.all([
     context.waitForEvent("page"),

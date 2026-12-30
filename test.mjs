@@ -365,7 +365,16 @@ await broken.evaluate(() => localStorage.setItem("favorites", "{}"));
 await broken.reload();
 await broken.getByRole("alert").waitFor();
 await broken.screenshot({ path: "/tmp/app-error.png" });
-await broken.getByRole("button", { name: /^Clear saved/ }).click();
+// Clearing asks first, and a no keeps everything.
+const clear = broken.getByRole("button", { name: /^Clear saved/ });
+broken.once("dialog", (d) => d.dismiss());
+await clear.click();
+assert.equal(
+  await broken.evaluate(() => localStorage.getItem("favorites")),
+  "{}",
+);
+broken.once("dialog", (d) => d.accept());
+await clear.click();
 await broken.locator("article").first().waitFor();
 assert.equal(await broken.locator("article").count(), 152);
 await damaged.close();

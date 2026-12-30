@@ -264,7 +264,7 @@ function App() {
         : page === "Collections"
           ? [
               ...new Set(
-                (group && collections[group]) ||
+                (Object.hasOwn(collections, group) && collections[group]) ||
                   Object.values(collections).flat(),
               ),
             ].map(byId)
