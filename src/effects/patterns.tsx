@@ -13,7 +13,10 @@ import {
   horizontal,
   panel,
   pill,
+  Wording,
+  fit,
   heading,
+  wording,
   ball,
   offset,
   Cursor,
@@ -135,7 +138,9 @@ export function Magnet({ x, y, v, p, children }: Frame) {
           transform: offset(x * v * 0.45, y * v * 0.5),
         }}
       >
-        {children ?? "Hover me"}
+        <Wording sample="Hover me" room={95}>
+          {children}
+        </Wording>
         <svg width="17" height="17" viewBox="0 0 20 20" fill="none">
           <path
             d="M4 16L16 4M4 4H16V16"
@@ -244,7 +249,9 @@ export function Glow({ v, x, y, children }: Frame) {
           "%,#9479ff,#292630 96%)",
       }}
     >
-      {children ?? "Explore ↗"}
+      <Wording sample="Explore ↗" room={165} size={14}>
+        {children}
+      </Wording>
     </span>
   );
 }
@@ -290,7 +297,9 @@ export function Curtain({ v }: Frame) {
 export function Underline({ v, children }: Frame) {
   return (
     <span style={{ position: "relative", font: "italic 28px Georgia,serif" }}>
-      {children ?? "Explore more"}
+      <Wording sample="Explore more" room={290} size={28}>
+        {children}
+      </Wording>
       <span
         style={{
           position: "absolute",
@@ -314,7 +323,9 @@ export function Elastic({ v, k, children }: Frame) {
         transform: "scale(" + (1 + 0.31 * u) + "," + (1 - 0.19 * u) + ")",
       }}
     >
-      {children ?? "Stretch"}
+      <Wording sample="Stretch" room={210} pad={16}>
+        {children}
+      </Wording>
     </span>
   );
 }
@@ -725,7 +736,9 @@ export function Accordion({ v, children }: Frame) {
         >
           +
         </span>
-        {children ?? "Delivery"}
+        <Wording sample="Delivery" room={150} size={14}>
+          {children}
+        </Wording>
         <span
           style={{
             display: "block",
@@ -893,7 +906,13 @@ export function Container({ v, children }: Frame) {
         transform: offset(75 * (1 - v), 41 * (1 - v)),
       }}
     >
-      {v > 0.6 ? (children ?? "New message") : "＋"}
+      {v > 0.6 ? (
+        <Wording sample="New message" room={170}>
+          {children}
+        </Wording>
+      ) : (
+        "＋"
+      )}
     </span>
   );
 }
@@ -948,7 +967,9 @@ export function Parallax({ v, children }: Frame) {
           textShadow: "0 2px 12px #482c412e",
         }}
       >
-        {children ?? "Altitude"}
+        <Wording sample="Altitude" room={290} size={44}>
+          {children}
+        </Wording>
       </span>
       <span
         style={{
@@ -1186,13 +1207,13 @@ export function Progress({ v }: Frame) {
   );
 }
 export function Type({ v, p, children }: Frame) {
-  const word = typeof children === "string" ? children : "Motion";
+  const word = wording(children, "Motion");
   return (
     <span
       style={{
         ...heading,
         fontWeight: 580,
-        fontSize: 48,
+        fontSize: fit(children, 48, 270),
         letterSpacing: "-.065em",
       }}
     >
@@ -1212,24 +1233,36 @@ export function Type({ v, p, children }: Frame) {
   );
 }
 export function Scramble({ v, children }: Frame) {
+  const word = wording(children, "Decode");
   return (
-    <span style={{ font: "bold 32px monospace", color: "#ccf68b" }}>
-      {Array.from(typeof children === "string" ? children : "Decode", (c, i) =>
-        i < v * 6 ? c : "%$#A+?X8"[Math.abs(Math.floor(v * 31 + i)) % 8],
+    <span
+      style={{
+        font: "bold 32px monospace",
+        fontSize: fit(children, 32, 270),
+        color: "#ccf68b",
+      }}
+    >
+      {Array.from(word, (c, i) =>
+        i < v * word.length
+          ? c
+          : "%$#A+?X8"[Math.abs(Math.floor(v * 31 + i)) % 8],
       ).join("")}
     </span>
   );
 }
-export function Letters({ v, stagger }: Frame) {
+export function Letters({ v, stagger, children }: Frame) {
+  const letters = Array.from(wording(children, "Stagger")),
+    last = Math.max(1, letters.length - 1);
   return (
-    <span style={heading}>
-      {Array.from("Stagger", (c, i) => {
-        const n = clamp(cascade(v, i, 6, 2, 0.16, stagger));
+    <span style={{ ...heading, fontSize: fit(children, 42, 290) }}>
+      {letters.map((c, i) => {
+        const n = clamp(cascade(v, i, last, 2, 0.96 / last, stagger));
         return (
           <span
             key={i}
             style={{
               display: "inline-block",
+              whiteSpace: "pre",
               opacity: 0.2 + 0.8 * n,
               transform: offset(0, 32 - 36 * n),
             }}
@@ -1241,16 +1274,20 @@ export function Letters({ v, stagger }: Frame) {
     </span>
   );
 }
-export function Words({ v, stagger }: Frame) {
+export function Words({ v, stagger, children }: Frame) {
+  const words = wording(children, "Make it move.").split(" "),
+    last = Math.max(1, words.length - 1);
   return (
-    <span style={{ ...horizontal, ...heading, fontSize: 28 }}>
-      {["Make", "it", "move."].map((word, i) => (
+    <span
+      style={{ ...horizontal, ...heading, fontSize: fit(children, 28, 290) }}
+    >
+      {words.map((word, i) => (
         <span
           key={i}
           style={{
             filter:
               "blur(" +
-              (1 - clamp(cascade(v, i, 2, 3, 1, stagger))) * 5 +
+              (1 - clamp(cascade(v, i, last, 3, 2 / last, stagger))) * 5 +
               "px)",
           }}
         >
@@ -1260,32 +1297,34 @@ export function Words({ v, stagger }: Frame) {
     </span>
   );
 }
-export function Mask({ v }: Frame) {
+export function Mask({ v, children }: Frame) {
   return (
     <span
       style={{
         ...heading,
+        fontSize: fit(children, 42, 290),
         height: 51,
         overflow: "hidden",
         borderBottom: "2px solid #ac8ffc",
       }}
     >
       <span style={{ display: "block", transform: offset(0, 45 * (1 - v)) }}>
-        Uncover
+        {wording(children, "Uncover")}
       </span>
     </span>
   );
 }
-export function Kinetic({ v }: Frame) {
+export function Kinetic({ v, children }: Frame) {
   return (
-    <span style={heading}>
-      {Array.from("WAVES!", (c, i) => (
+    <span style={{ ...heading, fontSize: fit(children, 42, 290) }}>
+      {Array.from(wording(children, "WAVES!"), (c, i) => (
         <span
           key={i}
           style={{
             display: "inline-block",
+            whiteSpace: "pre",
             transform: offset(0, 23 * Math.sin(tau * v + i)),
-            color: palette[i],
+            color: palette[i % 6],
           }}
         >
           {c}
@@ -1294,18 +1333,18 @@ export function Kinetic({ v }: Frame) {
     </span>
   );
 }
-export function Variable({ v }: Frame) {
+export function Variable({ v, children }: Frame) {
   return (
     <span
       style={{
         ...heading,
         fontFamily: "system-ui,sans-serif",
         fontWeight: clamp(100 + 800 * v, 100, 900),
-        fontSize: 45,
+        fontSize: fit(children, 45, 250),
         color: "#bda2ff",
       }}
     >
-      Weight
+      {wording(children, "Weight")}
     </span>
   );
 }
@@ -1348,7 +1387,7 @@ export function Rotate({ v }: Frame) {
     </span>
   );
 }
-export function Split({ v }: Frame) {
+export function Split({ v, children }: Frame) {
   return (
     <>
       {[0, 1].map((i) => (
@@ -1357,18 +1396,18 @@ export function Split({ v }: Frame) {
           style={{
             ...center,
             ...heading,
-            fontSize: 56,
+            fontSize: fit(children, 56, 240),
             transform: offset((i ? 1 : -1) * 31 * v),
             clipPath: i ? "inset(50% 0 0 0)" : "inset(0 0 50% 0)",
           }}
         >
-          Slice
+          {wording(children, "Slice")}
         </span>
       ))}
     </>
   );
 }
-export function Liquid({ v }: Frame) {
+export function Liquid({ v, children }: Frame) {
   return (
     <>
       {[0, 1].map((i) => (
@@ -1377,7 +1416,7 @@ export function Liquid({ v }: Frame) {
           style={{
             ...heading,
             ...center,
-            fontSize: 72,
+            fontSize: fit(children, 72, 290),
             WebkitTextStroke: "1px #72dafe",
             color: i ? "#72dafe" : "transparent",
             clipPath: i
@@ -1395,7 +1434,7 @@ export function Liquid({ v }: Frame) {
               : "none",
           }}
         >
-          Tide
+          {wording(children, "Tide")}
         </span>
       ))}
     </>
@@ -1417,20 +1456,22 @@ export function Write({ v }: Frame) {
     </svg>
   );
 }
-export function Marquee({ v }: Frame) {
+export function Marquee({ v, children }: Frame) {
+  // One cell, and the distance of one pass.
+  const cell = typeof children === "string" ? 300 : 164;
   return (
     <span
       style={{
         ...heading,
-        fontSize: 30,
+        fontSize: fit(children, 30, 240),
         fontWeight: 850,
         color: "#caff84",
-        transform: offset(-v * 164),
+        transform: offset(-v * cell),
       }}
     >
       {sequence(6).map((i) => (
-        <span key={i} style={{ width: 164, display: "inline-block" }}>
-          STUDIO ✳
+        <span key={i} style={{ width: cell, display: "inline-block" }}>
+          {wording(children, "STUDIO")} ✳
         </span>
       ))}
     </span>
@@ -1443,17 +1484,18 @@ export function Count({ v }: Frame) {
     </span>
   );
 }
-export function Tracking({ v }: Frame) {
+export function Tracking({ v, children }: Frame) {
+  const gap = 105 / wording(children, "SPACE").length;
   return (
     <span
       style={{
         ...heading,
-        fontSize: 30,
-        letterSpacing: v * 21,
-        paddingLeft: v * 21,
+        fontSize: fit(children, 30, 150),
+        letterSpacing: v * gap,
+        paddingLeft: v * gap,
       }}
     >
-      SPACE
+      {wording(children, "SPACE")}
     </span>
   );
 }
@@ -1811,7 +1853,9 @@ export function Ripple({ x, y, v, t, children }: Frame) {
         background: "#ab91ff",
       }}
     >
-      {children ?? "Tap me"}
+      <Wording sample="Tap me" room={210} pad={16}>
+        {children}
+      </Wording>
       <span
         style={{
           ...disc(260, "#fffb"),
@@ -1849,7 +1893,9 @@ export function Border({ v, children }: Frame) {
     <span
       style={{ ...pill, position: "relative", color: pale, background: ink }}
     >
-      {children ?? "Focus"}
+      <Wording sample="Focus" room={210} pad={16}>
+        {children}
+      </Wording>
       <span
         style={{
           ...center,
@@ -1875,7 +1921,11 @@ export function Fill({ v, children }: Frame) {
           transform: offset(0, 145 - v * 54) + " rotate(" + 360 * v + "deg)",
         }}
       />
-      <span style={{ position: "relative" }}>{children ?? "Fill"}</span>
+      <span style={{ position: "relative" }}>
+        <Wording sample="Fill" room={210} pad={16}>
+          {children}
+        </Wording>
+      </span>
     </span>
   );
 }
@@ -1912,7 +1962,9 @@ export function Loading({ v, children }: Frame) {
   return (
     <span style={pill}>
       {v < 0.08 ? (
-        (children ?? "Upload")
+        <Wording sample="Upload" room={210} pad={16}>
+          {children}
+        </Wording>
       ) : (
         <span
           style={{
@@ -2468,7 +2520,9 @@ export function CursorMask({ x, y, v, children }: Frame) {
               : "none",
           }}
         >
-          {children ?? "Secret"}
+          <Wording sample="Secret" room={290} size={55}>
+            {children}
+          </Wording>
         </span>
       ))}
     </>
@@ -2743,7 +2797,7 @@ export function Blob({ t, k }: Frame) {
     />
   );
 }
-export function Rgb({ v, k }: Frame) {
+export function Rgb({ v, k, children }: Frame) {
   return (
     <>
       {["#f00", "#0f0", "#00f"].map((color, i) => (
@@ -2752,19 +2806,19 @@ export function Rgb({ v, k }: Frame) {
           style={{
             ...center,
             ...heading,
-            fontSize: 61,
+            fontSize: fit(children, 61, 270),
             color,
             mixBlendMode: "screen",
             transform: offset((i - 1) * k * (7 + 6 * Math.sin(tau * v))),
           }}
         >
-          RGB
+          {wording(children, "RGB")}
         </span>
       ))}
     </>
   );
 }
-export function Glitch({ v, k }: Frame) {
+export function Glitch({ v, k, children }: Frame) {
   return (
     <>
       {sequence(13).map((i) => (
@@ -2774,14 +2828,14 @@ export function Glitch({ v, k }: Frame) {
             ...center,
             ...heading,
             color: i % 3 ? pale : palette[0],
-            fontSize: 51,
+            fontSize: fit(children, 51, 250),
             clipPath: "inset(" + i * 7.69 + "% 0 " + (12 - i) * 7.69 + "% 0)",
             transform: offset(
               noise(i + v) > 0.7 ? 28 * Math.sin(i + v * tau) * k : 0,
             ),
           }}
         >
-          GLITCH
+          {wording(children, "GLITCH")}
         </span>
       ))}
     </>
@@ -3018,7 +3072,9 @@ export function Toast({ t, k, children }: Frame) {
           ),
         }}
       >
-        {children ?? "✓  Changes saved"}
+        <Wording sample="✓  Changes saved" room={155}>
+          {children}
+        </Wording>
       </span>
     </>
   );
@@ -3107,7 +3163,9 @@ export function Swipe({ v, children }: Frame) {
           transform: offset(-87 * v),
         }}
       >
-        {children ?? "Message"}
+        <Wording sample="Message" room={185}>
+          {children}
+        </Wording>
       </span>
     </span>
   );
@@ -3686,7 +3744,11 @@ export function Dialog({ v, children }: Frame) {
             offset(0, 10 * (1 - v)) + " scale(" + (0.94 + 0.06 * v) + ")",
         }}
       >
-        <span style={{ fontWeight: 700 }}>{children ?? "Delete project?"}</span>
+        <span style={{ fontWeight: 700 }}>
+          <Wording sample="Delete project?" room={185} size={14}>
+            {children}
+          </Wording>
+        </span>
         <span style={{ fontSize: 12, color: "#5d5b63" }}>
           This cannot be undone.
         </span>
@@ -3756,7 +3818,9 @@ export function Label({ v, children }: Frame) {
           transform: offset(0, -26 * v) + " scale(" + (1 - 0.25 * v) + ")",
         }}
       >
-        {children ?? "Email"}
+        <Wording sample="Email" room={190} size={16}>
+          {children}
+        </Wording>
       </span>
     </span>
   );
@@ -3819,7 +3883,9 @@ export function Hold({ v, p, children }: Frame) {
         transform: "scale(" + (done ? 1 : 1 - 0.04 * clamp(8 * v)) + ")",
       }}
     >
-      {children ?? "Hold to delete"}
+      <Wording sample="Hold to delete" room={150}>
+        {children}
+      </Wording>
       <span
         style={{
           ...center,
@@ -3829,7 +3895,13 @@ export function Hold({ v, p, children }: Frame) {
           clipPath: "inset(0 " + 100 * (1 - clamp(v)) + "% 0 0)",
         }}
       >
-        {done ? "✓  Deleted" : (children ?? "Hold to delete")}
+        {done ? (
+          "✓  Deleted"
+        ) : (
+          <Wording sample="Hold to delete" room={150}>
+            {children}
+          </Wording>
+        )}
       </span>
     </span>
   );
@@ -4062,11 +4134,12 @@ export function Insert({ v }: Frame) {
     </>
   );
 }
-export function Stream({ v, stagger }: Frame) {
-  const words =
-    "Good motion explains what changed, where it went and what comes next.".split(
-      " ",
-    );
+export function Stream({ v, stagger, children }: Frame) {
+  const words = wording(
+      children,
+      "Good motion explains what changed, where it went and what comes next.",
+    ).split(" "),
+    last = Math.max(1, words.length - 1);
   const answer = clamp((v - 0.32) / 0.66);
   return (
     <span
@@ -4098,16 +4171,7 @@ export function Stream({ v, stagger }: Frame) {
       </span>
       <span style={{ display: "block", fontSize: 17, lineHeight: 1.45 }}>
         {words.map((word, i) => {
-          const n = clamp(
-            cascade(
-              answer,
-              i,
-              words.length - 1,
-              5,
-              4 / (words.length - 1),
-              stagger,
-            ),
-          );
+          const n = clamp(cascade(answer, i, last, 5, 4 / last, stagger));
           return (
             <span
               key={i}

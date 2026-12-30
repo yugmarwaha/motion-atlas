@@ -1,4 +1,5 @@
 import type { Item } from "./catalog";
+import { worded } from "./content";
 import { spec } from "./effects/spec";
 import { playtime, type Timing } from "./effects/timing";
 import { costBrief } from "./cost";
@@ -426,7 +427,12 @@ const triggers: Record<string, string> = {
   useCoast: "pointer drag with touch support",
 };
 
-export function promptFor(i: Item, o: Timing, stack: Stack = stacks[0]) {
+export function promptFor(
+  i: Item,
+  o: Timing,
+  stack: Stack = stacks[0],
+  text = "",
+) {
   const easing =
     o.easing +
     (o.easing === "Custom"
@@ -440,6 +446,9 @@ export function promptFor(i: Item, o: Timing, stack: Stack = stacks[0]) {
   return (
     `Implement ${i.name} (${i.aliases}). ${i.info}. ` +
     `${details[i.id](scale(o.intensity / 100))} ` +
+    (text.trim() && worded.has(i.id)
+      ? `Use the text ${JSON.stringify(text.trim())} and fit its size to the space. `
+      : "") +
     `Trigger on ${triggers[spec(i).interaction]}. ` +
     `Use ${o.duration}ms per full transition with ${easing} easing and ${o.intensity}% intensity. ` +
     (length > o.duration

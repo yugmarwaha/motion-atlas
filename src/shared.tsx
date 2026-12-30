@@ -1,6 +1,8 @@
 import { createContext, useContext, useId, useState } from "react";
 import { ease } from "./effects/timing";
+import { useContent, worded } from "./content";
 import { Effect } from "./effects";
+import { Picture } from "./effects/art";
 import {
   Sparkles,
   Check,
@@ -33,21 +35,26 @@ export function Preview({
   reduced?: boolean;
   large?: boolean;
 }) {
+  const { text, picture } = useContent();
   return (
-    <Effect
-      item={item}
-      settings={options ?? initial(item)}
-      progress={time}
-      reducedMotion={reduced}
-      className="pattern"
-      label={blind ? "Guess this motion" : item.name + " preview"}
-      style={{
-        position: "absolute",
-        inset: 0,
-        height: "100%",
-        aspectRatio: "auto",
-      }}
-    />
+    <Picture value={picture}>
+      <Effect
+        item={item}
+        settings={options ?? initial(item)}
+        progress={time}
+        reducedMotion={reduced}
+        className="pattern"
+        label={blind ? "Guess this motion" : item.name + " preview"}
+        style={{
+          position: "absolute",
+          inset: 0,
+          height: "100%",
+          aspectRatio: "auto",
+        }}
+      >
+        {(worded.has(item.id) && text.trim()) || undefined}
+      </Effect>
+    </Picture>
   );
 }
 export function Slider({
