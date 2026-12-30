@@ -272,7 +272,7 @@ export function Copy({
         ? AlertCircle
         : label === "Share link"
           ? Link2
-          : ["Copy embed", "Copy HTML"].includes(label)
+          : ["Copy embed", "Copy HTML", "Copy code"].includes(label)
             ? CodeXml
             : Sparkles;
   return (

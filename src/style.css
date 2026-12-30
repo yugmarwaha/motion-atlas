@@ -1467,16 +1467,19 @@ article:hover .canvas:after {
   color: #181412;
 }
 .prompt-preview,
-.native {
+.native,
+.code {
   margin-top: 15px;
   color: var(--soft);
 }
 .prompt-preview summary,
-.native summary {
+.native summary,
+.code summary {
   font-size: 12px;
 }
 .prompt-preview summary:hover,
-.native summary:hover {
+.native summary:hover,
+.code summary:hover {
   color: var(--ink);
 }
 .prompt-preview p {
@@ -1486,6 +1489,27 @@ article:hover .canvas:after {
   border-radius: 10px;
   user-select: all;
   overflow-wrap: anywhere;
+}
+
+/* Handwritten components */
+.code .notice {
+  margin: 12px 0;
+}
+.code pre {
+  max-height: 420px;
+  margin: 0 0 12px;
+  padding: 14px 16px;
+  overflow: auto;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  color: var(--ink);
+  font:
+    12px/1.6 ui-monospace,
+    Menlo,
+    Consolas,
+    monospace;
+  tab-size: 2;
 }
 
 /* Native versions of scroll effects and page transitions */
