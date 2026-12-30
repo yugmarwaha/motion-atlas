@@ -31,7 +31,7 @@ export const summary = (i: Item) => ({
 /** Everything about one effect with its starting settings, as Markdown. */
 export async function effectPage(i: Item) {
   const o = initial(i);
-  const code = hasSnippet(i.id) ? await snippetFor(i.id, o) : "";
+  const code = hasSnippet(i.id) ? await snippetFor(i.id) : "";
   return [
     `# ${i.name}`,
     `${i.info}. Also called ${i.aliases}.`,
@@ -43,6 +43,12 @@ export async function effectPage(i: Item) {
     ].join("\n"),
     "## Prompt",
     promptFor(i, o),
-    ...(code ? ["## React + Motion", "```tsx\n" + code.trim() + "\n```"] : []),
+    ...(code
+      ? [
+          "## React + Motion",
+          "A complete component to start from. Its timing is for each separate movement, so it can differ from the prompt.",
+          "```tsx\n" + code.trim() + "\n```",
+        ]
+      : []),
   ].join("\n\n");
 }

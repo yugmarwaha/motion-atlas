@@ -18,18 +18,13 @@ export async function content(browser, origin) {
     return page.evaluate(() => navigator.clipboard.readText());
   };
 
-  // The code is the checked-in component with only its timing line changed.
+  // The code is the checked-in component until the timing changes.
   await page.goto(origin + "/effects/accordion-expansion");
   const summary = modal.getByText("React + Motion code", { exact: true });
   await summary.click();
   const source = readFileSync("src/snippets/accordion.tsx", "utf8");
-  const timing = /const transition = .+;/;
   const plain = await copy("Copy code");
-  assert.equal(
-    plain.replace(timing, ""),
-    source.replace(timing, ""),
-    "only the timing differs from the file",
-  );
+  assert.equal(plain, source, "nothing changes before the settings do");
   assert.equal(
     await modal.getByLabel("Accordion expansion code").textContent(),
     plain,
@@ -44,6 +39,18 @@ export async function content(browser, origin) {
   assert.match(
     await copy("Copy code"),
     /transition = \{ duration: 0\.5, ease: "linear" \} as const;/,
+  );
+  // A toast enters, stays and leaves within its duration. None of these parts
+  // may take the whole of it.
+  await page.goto(origin + "/effects/toast-notification");
+  await summary.click();
+  await modal.getByText(/faster or slower by the same factor/).waitFor();
+  assert.match(await copy("Copy code"), /transition = \{ duration: 0\.36, /);
+  await modal.locator("input[type=range]").nth(1).fill("1100");
+  await modal.locator("code").getByText("duration: 0.18").waitFor();
+  assert.match(
+    await copy("Copy code"),
+    /transition = \{ duration: 0\.18, ease: \[0\.22, 1, 0\.36, 1\] \}/,
   );
   // Scroll position drives this one, and it says that the settings do not.
   await page.goto(origin + "/effects/parallax");

@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process";
 import {
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   readdirSync,
   rmSync,
   writeFileSync,
@@ -427,19 +428,53 @@ export async function snippets(browser, origin) {
   await setup.goto(origin + "/nowhere");
   // Copies with every kind of easing have to compile, not only the originals.
   const copies = await setup.evaluate(async () => {
-    const { snippetFor, written, isTimed } = await import("/src/snippets.ts");
+    const { changesFrom, isTimed, snippetFor, written } =
+      await import("/src/snippets.ts");
     const { byId, initial } = await import("/src/shared.tsx");
     const result = {},
+      own = {},
       wrong = [];
     for (const id of written) {
-      if (byId(id).id !== id) wrong.push(id + " is not an effect");
-      const base = initial(byId(id));
-      result[id] = [
-        { ...base, easing: "Spring", stiffness: 300, damping: 30, mass: 1 },
-        { ...base, easing: "Linear", duration: 300 },
-        { ...base, easing: "Custom", curve: [0.2, 0, 0, 1], duration: 260 },
-      ];
-      result[id] = await Promise.all(result[id].map((o) => snippetFor(id, o)));
+      const item = byId(id),
+        base = initial(item);
+      if (item.id !== id) wrong.push(id + " is not an effect");
+      const copy = (change) =>
+        snippetFor(id, changesFrom(item, { ...base, ...change }));
+      const [plain, other, slower, eased, back] = await Promise.all([
+        copy({}),
+        copy({ intensity: 60, exit: 90, delay: 40, stagger: 30 }),
+        copy({ duration: base.duration * 1.5 }),
+        copy({ easing: "Ease out" }),
+        snippetFor(id),
+      ]);
+      own[id] = plain;
+      if (other !== plain || back !== plain) wrong.push(id + " default");
+      const timing = (text) =>
+        text.match(/transition = \{ duration: ([\d.]+), ease: (.+) \} as/) ??
+        [];
+      const [, seconds, ease] = timing(plain);
+      if (isTimed(plain)) {
+        // An automatic effect's duration covers several movements.
+        const expected =
+          item.trigger === "Auto"
+            ? seconds * 1.5
+            : (base.duration * 1.5) / 1000;
+        if (
+          Math.abs(timing(slower)[1] - expected) > 0.001 ||
+          timing(slower)[2] !== ease
+        )
+          wrong.push(id + " duration " + timing(slower));
+        if (
+          timing(eased)[1] !== seconds ||
+          timing(eased)[2] !== "[0.2, 0.8, 0.3, 1]"
+        )
+          wrong.push(id + " easing " + timing(eased));
+      }
+      result[id] = await Promise.all([
+        copy({ easing: "Spring", stiffness: 300, damping: 30, mass: 1 }),
+        copy({ easing: "Linear", duration: 300 }),
+        copy({ easing: "Custom", curve: [0.2, 0, 0, 1], duration: 260 }),
+      ]);
       const [spring, linear, custom] = result[id];
       if (isTimed(spring)) {
         if (
@@ -448,9 +483,9 @@ export async function snippets(browser, origin) {
           )
         )
           wrong.push(id + " spring");
-        if (!linear.includes('{ duration: 0.3, ease: "linear" }'))
+        if (!/\{ duration: [\d.]+, ease: "linear" \}/.test(linear))
           wrong.push(id + " linear");
-        if (!custom.includes("{ duration: 0.26, ease: [0.2, 0, 0, 1] }"))
+        if (!/\{ duration: [\d.]+, ease: \[0\.2, 0, 0, 1\] \}/.test(custom))
           wrong.push(id + " curve");
         if (spring.match(/const transition/g).length > 1)
           wrong.push(id + " has two timing lines");
@@ -461,9 +496,16 @@ export async function snippets(browser, origin) {
       )
         if (id !== "spot") wrong.push(id + " ignores reduced motion");
     }
-    return { result, wrong };
+    return { result, own, wrong };
   });
   assert.deepEqual(copies.wrong, []);
+  // Without changes, the copy is the file that the checks below use.
+  for (const id of ids)
+    assert.equal(
+      copies.own[id],
+      readFileSync(`src/snippets/${id}.tsx`, "utf8"),
+      id,
+    );
   await setup.close();
   // A new folder each time, because Vite reloads pages when a file it has
   // already served changes.

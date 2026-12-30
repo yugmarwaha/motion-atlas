@@ -31,7 +31,14 @@ const effect = z
 const ms = z.number().min(0).max(4000).optional();
 const above = z.number().positive().max(4000).optional();
 const timing = {
-  duration: z.number().min(100).max(4000).optional().describe("Milliseconds"),
+  duration: z
+    .number()
+    .min(100)
+    .max(4000)
+    .optional()
+    .describe(
+      "Milliseconds. Covers the whole effect when its trigger is Auto, otherwise one movement",
+    ),
   easing: z
     .enum(easings as [string, ...string[]])
     .optional()
@@ -53,7 +60,11 @@ const timing = {
 async function withEffect(
   name: string,
   { curve, easing, ...rest }: Partial<Settings>,
-  run: (item: Item, o: Settings) => string | Promise<string>,
+  run: (
+    item: Item,
+    o: Settings,
+    given: Partial<Settings>,
+  ) => string | Promise<string>,
 ) {
   const item = findEffect(name);
   if (!item) {
@@ -66,16 +77,14 @@ async function withEffect(
       true,
     );
   }
-  const base = initial(item);
-  const set = Object.entries(rest).filter(([, value]) => value != null);
-  return reply(
-    await run(item, {
-      ...base,
-      ...Object.fromEntries(set),
-      curve: curve ?? base.curve,
-      easing: easing ?? (curve ? "Custom" : base.easing),
-    }),
+  const given: Partial<Settings> = Object.fromEntries(
+    Object.entries({
+      ...rest,
+      curve,
+      easing: easing ?? (curve && "Custom"),
+    }).filter(([, value]) => value != null),
   );
+  return reply(await run(item, { ...initial(item), ...given }, given));
 }
 
 server.registerTool(
@@ -142,7 +151,7 @@ server.registerTool(
   {
     title: "Get snippet",
     description:
-      "Get a complete React + Motion component for one effect, as TypeScript. Only effects with hasSnippet have one. Use get_prompt for the others and for other stacks.",
+      "Get a complete React + Motion component for one effect, as TypeScript. It keeps its own timing, which is per movement, unless you pass a duration or easing. Only effects with hasSnippet have one. Use get_prompt for the others and for other stacks.",
     inputSchema: { effect, ...timing },
     annotations,
   },
@@ -153,8 +162,8 @@ server.registerTool(
         `${item.name} has no snippet. Use get_prompt for its instructions.`,
         true,
       );
-    return withEffect(effect, settings, async (item, o) => {
-      const source = await snippetFor(item.id, o);
+    return withEffect(effect, settings, async (item, _, given) => {
+      const source = await snippetFor(item.id, given);
       return isTimed(source)
         ? source
         : `// The scroll position drives this effect, so timing settings do not apply.\n${source}`;

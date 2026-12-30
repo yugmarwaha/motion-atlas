@@ -36,11 +36,11 @@ Run `npm run build:mcp` again after pulling new effects.
 
 ## Tools
 
-| Tool             | What it returns                                                                                                                                            |
-| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `search_effects` | Matching effects as JSON, best first. Takes a `query` in plain words, and optionally a `category`, `snippetOnly` and a `limit`.                            |
-| `get_prompt`     | The instructions the app copies, for one `effect` and `stack`: React + Motion, CSS, GSAP, Tailwind or Vue. Any setting from the app can be passed as well. |
-| `get_snippet`    | A complete React + Motion component for one `effect`, with your duration and easing. Effects without one return an error that points to `get_prompt`.      |
+| Tool             | What it returns                                                                                                                                                                 |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `search_effects` | Matching effects as JSON, best first. Takes a `query` in plain words, and optionally a `category`, `snippetOnly` and a `limit`.                                                 |
+| `get_prompt`     | The instructions the app copies, for one `effect` and `stack`: React + Motion, CSS, GSAP, Tailwind or Vue. Any setting from the app can be passed as well.                      |
+| `get_snippet`    | A complete React + Motion component for one `effect`, with its own timing or the duration and easing you pass. Effects without one return an error that points to `get_prompt`. |
 
 An effect can be named by its title, its address or the last part of it: `Magnetic button`, `magnetic-button` or the whole link.
 

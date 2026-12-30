@@ -8,6 +8,8 @@ import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js"
 
 const read = (path) => readFileSync("dist/" + path, "utf8");
 
+const snippet = (id) => readFileSync(`src/snippets/${id}.tsx`, "utf8");
+
 /** The text files in the build and the MCP server, as an agent uses them. */
 export async function agents(browser, origin) {
   const page = await browser.newPage();
@@ -43,6 +45,11 @@ export async function agents(browser, origin) {
     assert.ok(full.includes(text.trim()), name);
     const code = readdirSync("src/snippets").includes(id + ".tsx");
     assert.equal(text.includes("```tsx"), code, name);
+    if (code)
+      assert.ok(
+        text.includes(snippet(id).trim()),
+        name + " has its own timing",
+      );
   }
   const skill = read("skills/motion-atlas/SKILL.md");
   assert.match(
@@ -134,7 +141,8 @@ export async function agents(browser, origin) {
       const { text, failed } = await call("get_snippet", { effect: slug });
       const written = readdirSync("src/snippets").includes(id + ".tsx");
       assert.equal(failed, !written, slug);
-      if (written) assert.match(text, /export default function /);
+      // Scroll effects start with a comment about their timing.
+      if (written) assert.ok(text.endsWith(snippet(id)), slug);
       else assert.match(text, /has no snippet\. Use get_prompt/);
     }
     assert.match(
@@ -146,6 +154,19 @@ export async function agents(browser, origin) {
       }),
       /\{ type: "spring", stiffness: 300, damping: 30, mass: 1 \} as const;/,
     );
+
+    // Asked for on purpose, even a value the app starts with applies.
+    for (const [effect, duration, expected] of [
+      ["toggle", 700, "0.7"],
+      ["toast", 2200, "0.36"],
+      ["toast", 4000, "0.655"],
+    ])
+      assert.ok(
+        (await good("get_snippet", { effect, duration })).includes(
+          `{ duration: ${expected}, ease: [0.22, 1, 0.36, 1] }`,
+        ),
+        `${effect} ${duration}`,
+      );
 
     // Mistakes get an answer the agent can act on, and the server stays up.
     const missing = await call("get_prompt", { effect: "magnetic buton" });
