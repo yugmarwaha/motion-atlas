@@ -245,6 +245,61 @@ assert.ok(
     .locator("dialog")
     .evaluate((el) => el.scrollWidth <= el.clientWidth),
 );
+for (const [name, breakStorage] of [
+  [
+    "blocked",
+    () =>
+      Object.defineProperty(window, "localStorage", {
+        get() {
+          throw new DOMException("Access is denied", "SecurityError");
+        },
+      }),
+  ],
+  [
+    "full",
+    () => {
+      Storage.prototype.setItem = () => {
+        throw new DOMException("Full", "QuotaExceededError");
+      };
+    },
+  ],
+]) {
+  const isolated = await browser.newContext();
+  await isolated.addInitScript(breakStorage);
+  const tab = await isolated.newPage();
+  tab.setDefaultTimeout(6000);
+  tab.on("pageerror", (e) => errors.push(name + " storage: " + e.message));
+  await tab.goto("http://127.0.0.1:5173");
+  await tab.locator("article").first().waitFor();
+  assert.equal(await tab.locator("article").count(), 152);
+  await tab.getByLabel("Save favorite").first().click();
+  await tab.getByLabel("Remove favorite").first().waitFor();
+  await tab.locator(".title").first().click();
+  await tab.locator("dialog h2").waitFor();
+  await isolated.close();
+}
+assert.deepEqual(errors, []);
+const damaged = await browser.newContext();
+const broken = await damaged.newPage();
+broken.setDefaultTimeout(6000);
+await broken.goto("http://127.0.0.1:5173");
+await broken.evaluate(() => {
+  localStorage.setItem("lab-tracks", "{}");
+});
+await broken.reload();
+await broken.locator("nav button").filter({ hasText: "Laboratory" }).click();
+await broken.getByRole("alert").waitFor();
+await broken.screenshot({ path: "/tmp/page-error.png" });
+await broken.getByRole("button", { name: "Back to gallery" }).click();
+await broken.locator("article").first().waitFor();
+await broken.evaluate(() => localStorage.setItem("favorites", "{}"));
+await broken.reload();
+await broken.getByRole("alert").waitFor();
+await broken.screenshot({ path: "/tmp/app-error.png" });
+await broken.getByRole("button", { name: /^Clear saved/ }).click();
+await broken.locator("article").first().waitFor();
+assert.equal(await broken.locator("article").count(), 152);
+await damaged.close();
 const production = await context.newPage();
 production.on("pageerror", (e) => errors.push(e.message));
 await production.route("https://motion.local/**", async (route) => {

@@ -30,7 +30,11 @@ export function stored<T>(key: string, fallback: T): T {
 export function useStore<T>(key: string, def: T) {
   const [state, set] = useState<T>(() => stored(key, def));
   useEffect(() => {
-    localStorage.setItem(key, JSON.stringify(state));
+    try {
+      localStorage.setItem(key, JSON.stringify(state));
+    } catch {
+      // Storage can be blocked or full. Keep the value for this visit only.
+    }
   }, [state, key]);
   return [state, set] as const;
 }
