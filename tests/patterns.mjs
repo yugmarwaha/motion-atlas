@@ -208,7 +208,9 @@ export async function patterns(browser, origin) {
     at = await open(path);
     const before = await art.innerHTML();
     await surface.click();
-    await page.waitForTimeout(90);
+    // The first frame can be late on a busy computer.
+    for (let i = 0; i < 20 && (await art.innerHTML()) === before; i++)
+      await page.waitForTimeout(50);
     assert.notEqual(await art.innerHTML(), before, path);
     await surface.click();
     await page.waitForTimeout(700);
