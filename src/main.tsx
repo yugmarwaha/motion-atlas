@@ -59,7 +59,7 @@ import {
 import { Lab, Compare, Transport, useClock } from "./studio";
 import { ErrorBoundary } from "./boundary";
 import { promptFor } from "./prompts";
-import { playtime } from "./effects/runtime";
+import { playtime } from "./effects/timing";
 import "./style.css";
 const sections = [
   "Gallery",

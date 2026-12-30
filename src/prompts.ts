@@ -1,6 +1,6 @@
 import type { Item } from "./catalog";
-import { spec } from "./effects";
-import { playtime, type Timing } from "./effects/runtime";
+import { spec } from "./effects/spec";
+import { playtime, type Timing } from "./effects/timing";
 
 type Scale = {
   k: number;

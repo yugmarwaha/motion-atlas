@@ -174,7 +174,7 @@ const spring = {
   mass: 1,
 };
 const unsettled = await page.evaluate(async (base) => {
-  const { ease, playtime } = await import("/src/effects/runtime.tsx");
+  const { ease, playtime } = await import("/src/effects/timing.ts");
   const failures = [];
   for (const stiffness of [10, 150, 500])
     for (const damping of [1, 12, 60])

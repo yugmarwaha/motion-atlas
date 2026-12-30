@@ -1,5 +1,6 @@
 import * as React from "react";
-import { type Frame, clamp } from "./runtime";
+import type { Frame } from "./runtime";
+import { clamp } from "./timing";
 import {
   sequence,
   palette,

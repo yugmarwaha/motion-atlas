@@ -13,7 +13,7 @@ import {
   useStore,
   type Settings,
 } from "./shared";
-import { ease, clamp, playtime } from "./effects/runtime";
+import { ease, clamp, playtime } from "./effects/timing";
 export function useClock(duration: number) {
   const [time, seek] = useState<number>(),
     [slow, rate] = useState(false),

@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { ease } from "./effects/runtime";
+import { ease } from "./effects/timing";
 import { Effect } from "./effects";
 import { Sparkles, Check, Link2, AlertCircle } from "lucide-react";
 import { type Item, items } from "./catalog";
