@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { Download, Pencil, Trash2, Upload, X } from "lucide-react";
 import type { Item } from "./catalog";
-import { byId, useStore, type Settings } from "./shared";
+import { byId, initial, useStore, type Settings } from "./shared";
 import {
   count,
   describePreset,
@@ -161,7 +161,10 @@ export function Saved({
         {Object.entries(presets).flatMap(([id, group]) =>
           Object.entries(group).map(([name, o]) => (
             <div className="saved-row" key={id + "/" + name}>
-              <button className="saved-name" onClick={() => open(byId(id), o)}>
+              <button
+                className="saved-name"
+                onClick={() => open(byId(id), { ...initial(byId(id)), ...o })}
+              >
                 <strong>{name}</strong>
                 <small>
                   {byId(id).name} · {o.duration}ms · {o.easing}

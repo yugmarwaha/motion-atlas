@@ -169,6 +169,42 @@ export async function library(browser, origin) {
   await page.getByText("Bouncy (2)").waitFor();
   await nav("Collections");
   assert.equal(await page.locator("article").count(), 1);
+
+  // Presets from before exit, delay and stagger existed still open and play.
+  await page.evaluate(() =>
+    localStorage.setItem(
+      "presets-stagger",
+      JSON.stringify({
+        Older: {
+          duration: 910,
+          easing: "Spring",
+          intensity: 80,
+          curve: [0.2, 0.8, 0.4, 1],
+          stiffness: 210,
+          damping: 18,
+          mass: 1,
+        },
+      }),
+    ),
+  );
+  await page.goto(origin + "/saved");
+  await page.getByText("Older", { exact: true }).click();
+  await modal.waitFor();
+  const older =
+    "/effects/staggered-animation?easing=spring&duration=910&intensity=80&stiffness=210&damping=18";
+  await page.waitForURL(origin + older);
+  assert.match(
+    await clipboard(modal.getByRole("button", { name: "Copy AI prompt" })),
+    /Use 910ms .*stiffness 210, damping 18, mass 1/,
+  );
+  assert.equal(await modal.locator("output").first().textContent(), "910ms");
+  await modal.locator(".pattern").first().click();
+  await page.reload();
+  await modal.waitFor();
+  assert.equal(await modal.locator("output").first().textContent(), "910ms");
+  await page.keyboard.press("Escape");
+  await page.evaluate(() => localStorage.removeItem("presets-stagger"));
+
   for (const width of [768, 390]) {
     await page.setViewportSize({ width, height: 844 });
     await page.waitForTimeout(350);
