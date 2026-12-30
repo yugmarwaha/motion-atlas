@@ -39,7 +39,58 @@ export function readSettings(raw: unknown): Settings | undefined {
     Array.isArray(o.curve) &&
     o.curve.length === 4 &&
     o.curve.every(Number.isFinite) &&
+    // CSS rejects a curve that goes back in time.
+    [o.curve[0], o.curve[2]].every((x) => x >= 0 && x <= 1) &&
     easings.includes(o.easing!)
   )
-    return { ...defaults, ...o };
+    // Copy known values only, so a file or link cannot add anything else.
+    return {
+      duration: o.duration!,
+      easing: o.easing!,
+      intensity: o.intensity!,
+      curve: [...o.curve],
+      stiffness: o.stiffness!,
+      damping: o.damping!,
+      mass: o.mass!,
+    };
+}
+
+const numbers = [
+  "duration",
+  "intensity",
+  "stiffness",
+  "damping",
+  "mass",
+] as const;
+const plain = (text: string) => text.toLowerCase().replaceAll(" ", "-");
+
+/** Only the settings that matter and differ from the starting ones. */
+export function toQuery(o: Settings, base: Settings) {
+  const spring = ["stiffness", "damping", "mass"];
+  const entries: Record<string, string> = {};
+  if (o.easing !== base.easing) entries.easing = plain(o.easing);
+  if (o.easing === "Custom") entries.curve = o.curve.join(",");
+  for (const key of numbers)
+    if (
+      o[key] !== base[key] &&
+      (o.easing === "Spring" || !spring.includes(key))
+    )
+      entries[key] = String(o[key]);
+  return entries;
+}
+/** Settings from a link. A missing or invalid value keeps its default. */
+export function fromQuery(params: URLSearchParams, base: Settings): Settings {
+  let o = base;
+  const attempt = (change: Partial<Settings>) => {
+    o = readSettings({ ...o, ...change }) ?? o;
+  };
+  const easing = easings.find((name) => plain(name) === params.get("easing"));
+  if (easing) attempt({ easing });
+  const curve = params.get("curve");
+  if (curve) attempt({ curve: curve.split(",").map(Number) });
+  for (const key of numbers) {
+    const value = params.get(key);
+    if (value) attempt({ [key]: Number(value) });
+  }
+  return o;
 }

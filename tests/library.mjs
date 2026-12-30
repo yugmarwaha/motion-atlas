@@ -19,7 +19,7 @@ export async function library(browser, origin) {
     return page.evaluate(() => navigator.clipboard.readText());
   };
   const nav = (name) =>
-    page.locator("nav button").filter({ hasText: name }).first().click();
+    page.locator("nav a").filter({ hasText: name }).first().click();
   const modal = page.locator("dialog");
   const answer = (text) => page.once("dialog", (d) => d.accept(text));
 
