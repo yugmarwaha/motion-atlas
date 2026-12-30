@@ -22,6 +22,8 @@ console.log(await page.locator("article").count());
 assert.equal(await page.locator("article").count(), 152);
 import { verify } from "./verify.mjs";
 await verify(page, browser);
+import { library } from "./tests/library.mjs";
+await library(browser, "http://127.0.0.1:5173");
 const spinner = page.getByLabel("Indeterminate spinner preview");
 await spinner.scrollIntoViewIfNeeded();
 await page.waitForTimeout(180);
@@ -81,7 +83,7 @@ assert.match(
   await page.locator(".prop").nth(2).getAttribute("style"),
   /rotateY\([1-9]/,
 );
-await page.locator("label select").first().selectOption("Custom");
+await page.getByLabel("Easing").selectOption("Custom");
 const handle = page.locator(".curve circle").first(),
   bounds = await handle.boundingBox();
 await page.mouse.move(bounds.x + 5, bounds.y + 5);
@@ -140,11 +142,11 @@ page.once("dialog", (d) => d.accept("Reference"));
 await button("Add to collection").click();
 await button("Added to Reference").waitFor();
 page.once("dialog", (d) => d.accept("My spring"));
-await modal.locator("select").selectOption("Spring");
+await modal.getByLabel("Easing").selectOption("Spring");
 await button("Save preset").click();
 await button("Reset").click();
 await button("My spring").click();
-assert.equal(await modal.locator("select").inputValue(), "Spring");
+assert.equal(await modal.getByLabel("Easing").inputValue(), "Spring");
 await button("Fullscreen").click();
 await page.waitForFunction(() => document.fullscreenElement);
 await button("Fullscreen").click();

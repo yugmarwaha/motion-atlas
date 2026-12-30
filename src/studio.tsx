@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from "react";
+import { useContext, useState, useRef, useEffect } from "react";
 import { gsap } from "gsap";
 import { Pause, Play, RotateCcw, ArrowUp, ArrowDown } from "lucide-react";
 import { items } from "./catalog";
@@ -7,6 +7,8 @@ import {
   Slider,
   Preview,
   Copy,
+  StackContext,
+  StackPicker,
   Graph,
   defaults,
   byId,
@@ -14,6 +16,7 @@ import {
   type Settings,
 } from "./shared";
 import { ease, clamp, playtime } from "./effects/timing";
+import { stackBrief } from "./stacks";
 export function useClock(duration: number) {
   const [time, seek] = useState<number>(),
     [slow, rate] = useState(false),
@@ -163,6 +166,7 @@ const initial = names.map((name, i) => ({
   enabled: i !== 4,
 }));
 export function Lab() {
+  const { stack } = useContext(StackContext);
   const [tracks, set] = useStore("lab-tracks", initial),
     [active, select] = useState(names[0]),
     [object, choose] = useStore("lab-object", "Book"),
@@ -282,7 +286,8 @@ export function Lab() {
       .join(" ") +
     " Preserve hit targets and reverse on " +
     (trigger === "Hover" ? "leave" : "second click") +
-    (spring ? " with spring physics." : ".");
+    (spring ? " with spring physics. " : ". ") +
+    stackBrief(stack, trigger === "Hover" ? "useHover" : "useClick");
   const units = active === names[2] ? "°" : active === names[4] ? "%" : "px";
   return (
     <div className="lab">
@@ -417,7 +422,10 @@ export function Lab() {
           </button>
         </div>
         <p>{summary}</p>
-        <Copy label="Copy AI prompt" value={summary} />
+        <div className="row prompt-actions">
+          <StackPicker />
+          <Copy label="Copy AI prompt" value={summary} />
+        </div>
       </div>
       <div className="properties">
         <div className="row">

@@ -1,8 +1,9 @@
-import React, { useState, useRef, useEffect } from "react";
+import React, { useContext, useState, useRef, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import "@fontsource-variable/inter";
 import { motion } from "motion/react";
 import {
+  Archive,
   LayoutGrid,
   FlaskConical,
   Columns2,
@@ -46,11 +47,13 @@ import {
   Keyboard,
   SlidersHorizontal,
 } from "lucide-react";
-import { items, categories, hints, related, type Item } from "./catalog";
+import { items, categories, related, type Item } from "./catalog";
 import {
   Preview,
   Controls,
   Copy,
+  StackContext,
+  StackPicker,
   useStore,
   byId,
   initial,
@@ -58,7 +61,12 @@ import {
 } from "./shared";
 import { Lab, Compare, Transport, useClock } from "./studio";
 import { ErrorBoundary } from "./boundary";
+import { addTo, type Collections } from "./library";
 import { promptFor } from "./prompts";
+import { Saved } from "./saved";
+import { search as find, tagsFor } from "./search";
+import { isEffect, readSettings } from "./settings";
+import { stacks, type Stack } from "./stacks";
 import { playtime } from "./effects/timing";
 import "./style.css";
 const sections = [
@@ -70,6 +78,7 @@ const sections = [
   "Favorites",
   "Recently viewed",
   "Collections",
+  "Saved items",
 ];
 const icons = [
   LayoutGrid,
@@ -80,6 +89,7 @@ const icons = [
   Bookmark,
   History,
   Folder,
+  Archive,
   MousePointer2,
   Orbit,
   PanelsTopLeft,
@@ -132,93 +142,17 @@ const terms =
   "flip spring inertia momentum bounce gravity collision pendulum orbit parallax linked snap velocity pin progress variable cardflip perspective mouse object ripple toggle accordion tabs command drawer shader cloth particles mesh noise rgb glass neumo skeuo skeleton spinner liss moire".split(
     " ",
   );
-function score(i: Item, input: string) {
-  const text = [i.name, i.aliases, i.info, i.use, i.category, hints[i.id]]
-    .join(" ")
-    .toLowerCase();
-  const words = text.split(/[^a-z0-9]+/);
-  const near = (a: string, b: string) => {
-    if (Math.abs(a.length - b.length) > 1 || a.length < 4) return false;
-    let k = 0;
-    while (k < a.length && a[k] === b[k]) k++;
-    return (
-      a.slice(k + 1) === b.slice(k + 1) ||
-      a.slice(k) === b.slice(k + 1) ||
-      a.slice(k + 1) === b.slice(k) ||
-      (a[k] === b[k + 1] &&
-        a[k + 1] === b[k] &&
-        a.slice(k + 2) === b.slice(k + 2))
-    );
-  };
-  return (
-    (i.name.toLowerCase().includes(input) ? 40 : 0) +
-    (text.includes(input) ? 16 : 0) +
-    input
-      .split(/[^a-z0-9]+/)
-      .filter(
-        (w) =>
-          w.length > 1 &&
-          ![
-            "the",
-            "to",
-            "as",
-            "if",
-            "it",
-            "should",
-            "one",
-            "my",
-            "is",
-            "when",
-            "want",
-            "something",
-            "like",
-            "being",
-            "over",
-            "before",
-            "feel",
-            "and",
-            "with",
-            "that",
-            "an",
-          ].includes(w),
-      )
-      .reduce(
-        (r, w) =>
-          r +
-          (words.includes(w)
-            ? 5
-            : text.includes(w)
-              ? 3
-              : words.some((b) => near(w, b))
-                ? 2
-                : 0),
-        0,
-      )
-  );
-}
 function readLink() {
   try {
     const state = JSON.parse(decodeURIComponent(location.hash.slice(1)));
-    if (
-      items.some((i) => i.id === state.id) &&
-      ["duration", "stiffness", "damping", "intensity", "mass"].every(
-        (k) =>
-          Number.isFinite(state.o[k]) && state.o[k] > 0 && state.o[k] <= 4000,
-      ) &&
-      Array.isArray(state.o.curve) &&
-      state.o.curve.length === 4 &&
-      state.o.curve.every(Number.isFinite) &&
-      ["Linear", "Ease out", "Custom", "Spring", "Ease in-out"].includes(
-        state.o.easing,
-      )
-    )
-      return state as { id: string; o: Settings };
+    const o = readSettings(state.o);
+    if (o && isEffect(state.id)) return { id: state.id as string, o };
   } catch {
     return;
   }
 }
 function TriggerLabel({ item }: { item: Item }) {
-  const Icon = icons[categories.indexOf(item.category) + 8];
+  const Icon = icons[categories.indexOf(item.category) + sections.length];
   return (
     <span>
       <Icon />
@@ -240,11 +174,10 @@ function App() {
     [help, show] = useState(false);
   const [fav, save] = useStore<string[]>("favorites", []),
     [recent, record] = useStore<string[]>("history", []),
-    [collections, collect] = useStore<Record<string, string[]>>(
-      "collections",
-      {},
-    ),
-    [group, groupSet] = useState("");
+    [collections, collect] = useStore<Collections>("collections", {}),
+    [group, groupSet] = useState(""),
+    [saved, chooseStack] = useStore<Stack>("stack", stacks[0]);
+  const stack = stacks.includes(saved) ? saved : stacks[0];
   const [detail, select] = useState(readLink),
     search = useRef<HTMLInputElement>(null);
   const open = (i: Item, o = initial(i)) => {
@@ -330,18 +263,19 @@ function App() {
         : page === "Collections"
           ? [
               ...new Set(
-                group ? collections[group] : Object.values(collections).flat(),
+                (group && collections[group]) ||
+                  Object.values(collections).flat(),
               ),
             ].map(byId)
           : ordered;
-  const visible = pool
-    .filter(
+  const visible = find(
+    pool.filter(
       (i) =>
         (!cat || cat === i.category) &&
         (filter === "All" || filter === i.trigger),
-    )
-    .map((i) => ({ i, n: score(i, q.trim().toLowerCase()) }))
-    .filter((r) => !q.trim() || r.n)
+    ),
+    q,
+  )
     .sort(
       (a, b) =>
         b.n - a.n ||
@@ -371,273 +305,285 @@ function App() {
     );
   };
   return (
-    <div
-      className={"app " + (light ? "light " : "") + (closed ? "closed" : "")}
-    >
-      {!closed && <div className="veil" onClick={() => collapse(true)} />}
-      <aside inert={closed}>
-        <div className="logo">
-          <svg viewBox="0 0 40 40" aria-hidden="true">
-            {Array.from({ length: 12 }, (_, i) => (
-              <path
-                key={i}
-                transform={"rotate(" + 30 * i + " 20 20)"}
-                fill="currentColor"
-                d="M18.2 1.5h5.3L21 15h-3.1z"
+    <StackContext value={{ stack, choose: chooseStack }}>
+      <div
+        className={"app " + (light ? "light " : "") + (closed ? "closed" : "")}
+      >
+        {!closed && <div className="veil" onClick={() => collapse(true)} />}
+        <aside inert={closed}>
+          <div className="logo">
+            <svg viewBox="0 0 40 40" aria-hidden="true">
+              {Array.from({ length: 12 }, (_, i) => (
+                <path
+                  key={i}
+                  transform={"rotate(" + 30 * i + " 20 20)"}
+                  fill="currentColor"
+                  d="M18.2 1.5h5.3L21 15h-3.1z"
+                />
+              ))}
+            </svg>
+            Motion Atlas
+          </div>
+          <nav>
+            {sections.slice(0, 5).map((n, i) => nav(n, i))}
+            <h4>Personal</h4>
+            {sections.slice(5).map((n, i) => nav(n, i + 5))}
+            <h4 onClick={() => expand(!cats)}>
+              Categories
+              <ChevronDown style={{ rotate: cats ? "0deg" : "-90deg" }} />
+            </h4>
+            {cats &&
+              categories.map((n, i) => nav(n, i + sections.length, true))}
+          </nav>
+          <button className="foot" onClick={() => show(true)}>
+            <Keyboard />
+            Keyboard shortcuts<kbd>?</kbd>
+          </button>
+        </aside>
+        <main>
+          <header>
+            <button
+              className="icon"
+              aria-label="Toggle sidebar"
+              onClick={() => collapse(!closed)}
+            >
+              <PanelLeft />
+            </button>
+            <span className="divider" />
+            <div className="search">
+              <Search />
+              <input
+                ref={search}
+                value={q}
+                onFocus={() => {
+                  if (!gallery) navigate("Gallery");
+                }}
+                onChange={(e) => query(e.target.value)}
+                aria-label="Search motions"
+                placeholder={
+                  compact
+                    ? "Search motions…"
+                    : "Search motions or describe an effect…"
+                }
               />
-            ))}
-          </svg>
-          Motion Atlas
-        </div>
-        <nav>
-          {sections.slice(0, 5).map((n, i) => nav(n, i))}
-          <h4>Personal</h4>
-          {sections.slice(5).map((n, i) => nav(n, i + 5))}
-          <h4 onClick={() => expand(!cats)}>
-            Categories
-            <ChevronDown style={{ rotate: cats ? "0deg" : "-90deg" }} />
-          </h4>
-          {cats && categories.map((n, i) => nav(n, i + 8, true))}
-        </nav>
-        <button className="foot" onClick={() => show(true)}>
-          <Keyboard />
-          Keyboard shortcuts<kbd>?</kbd>
-        </button>
-      </aside>
-      <main>
-        <header>
-          <button
-            className="icon"
-            aria-label="Toggle sidebar"
-            onClick={() => collapse(!closed)}
-          >
-            <PanelLeft />
-          </button>
-          <span className="divider" />
-          <div className="search">
-            <Search />
-            <input
-              ref={search}
-              value={q}
-              onFocus={() => {
-                if (!gallery) navigate("Gallery");
-              }}
-              onChange={(e) => query(e.target.value)}
-              aria-label="Search motions"
-              placeholder={
-                compact
-                  ? "Search motions…"
-                  : "Search motions or describe an effect…"
-              }
-            />
-            {q ? (
-              <button
-                className="icon"
-                aria-label="Clear"
-                onClick={() => query("")}
-              >
-                <X />
-              </button>
-            ) : (
-              <kbd>
-                <Command /> K
-              </kbd>
-            )}
-          </div>
-          <button aria-label="Random" className="random" onClick={random}>
-            <Dices />
-            <span>Surprise me</span>
-          </button>
-          <button
-            className="icon"
-            aria-label="Change theme"
-            onClick={() => theme(!light)}
-          >
-            {light ? <Moon /> : <Sun />}
-          </button>
-        </header>
-        <section className="workspace">
-          <div className="headline">
-            <h1>{cat || (page === "Gallery" ? "Motion library" : page)}</h1>
-            {gallery && <span className="badge">{visible.length}</span>}
-          </div>
-          <ErrorBoundary key={page + cat} onReset={() => navigate("Gallery")}>
-            {page === "Laboratory" ? (
-              <Lab />
-            ) : page === "Compare" ? (
-              <Compare />
-            ) : page === "Quiz" ? (
-              <Quiz />
-            ) : page === "Glossary" ? (
-              <div>
-                {visible.map((i) => (
-                  <button className="term" key={i.id} onClick={() => open(i)}>
-                    <strong>{i.name}</strong>
-                    <small>
-                      {terms.includes(i.id)
-                        ? "Technical term"
-                        : "Descriptive name"}
-                    </small>
-                    <span>
-                      {i.info}. Also called {i.aliases}.
-                    </span>
-                  </button>
-                ))}
-              </div>
-            ) : (
-              <>
-                {page === "Collections" && (
-                  <div className="row">
-                    <button onClick={() => groupSet("")}>
-                      All collections
-                    </button>
-                    {Object.keys(collections).map((n) => (
-                      <button
-                        key={n}
-                        className={group === n ? "active" : ""}
-                        onClick={() => groupSet(n)}
-                      >
-                        {n}
-                      </button>
-                    ))}
-                  </div>
-                )}
-                <div className="filters">
-                  <div className="row">
-                    {filters.map((n, j) => {
-                      const Icon = actions[j];
-                      return (
-                        <button
-                          key={n}
-                          aria-pressed={filter === n}
-                          aria-label={n}
-                          className={filter === n ? "chosen" : ""}
-                          onClick={() => choose(n)}
-                        >
-                          {j > 0 && <Icon />}
-                          {j === 0 ? "All effects" : n}
-                        </button>
-                      );
-                    })}
-                  </div>
-                  <div className="presentation">
-                    <label className="sort">
-                      <ArrowDownWideNarrow />
-                      {sort}
-                      <ChevronDown />
-                      <select
-                        aria-label="Sort effects"
-                        value={sort}
-                        onChange={(e) => order(e.target.value)}
-                      >
-                        {["Featured", "A–Z", "Category"].map((s) => (
-                          <option key={s}>{s}</option>
-                        ))}
-                      </select>
-                    </label>
-                    <div className="views">
-                      <button
-                        aria-label="Grid view"
-                        className={!list ? "chosen" : ""}
-                        onClick={() => toggle(false)}
-                      >
-                        <Grid2X2 />
-                      </button>
-                      <button
-                        aria-label="List view"
-                        className={list ? "chosen" : ""}
-                        onClick={() => toggle(true)}
-                      >
-                        <List />
-                      </button>
-                    </div>
-                  </div>
-                </div>
-                <div className={list ? "listing" : "grid"}>
+              {q ? (
+                <button
+                  className="icon"
+                  aria-label="Clear"
+                  onClick={() => query("")}
+                >
+                  <X />
+                </button>
+              ) : (
+                <kbd>
+                  <Command /> K
+                </kbd>
+              )}
+            </div>
+            <button aria-label="Random" className="random" onClick={random}>
+              <Dices />
+              <span>Surprise me</span>
+            </button>
+            <button
+              className="icon"
+              aria-label="Change theme"
+              onClick={() => theme(!light)}
+            >
+              {light ? <Moon /> : <Sun />}
+            </button>
+          </header>
+          <section className="workspace">
+            <div className="headline">
+              <h1>{cat || (page === "Gallery" ? "Motion library" : page)}</h1>
+              {gallery && <span className="badge">{visible.length}</span>}
+            </div>
+            <ErrorBoundary key={page + cat} onReset={() => navigate("Gallery")}>
+              {page === "Laboratory" ? (
+                <Lab />
+              ) : page === "Compare" ? (
+                <Compare />
+              ) : page === "Quiz" ? (
+                <Quiz />
+              ) : page === "Saved items" ? (
+                <Saved
+                  open={open}
+                  show={(name) => {
+                    navigate("Collections");
+                    groupSet(name);
+                  }}
+                />
+              ) : page === "Glossary" ? (
+                <div>
                   {visible.map((i) => (
-                    <article key={i.id}>
-                      <div className="canvas">
-                        <Preview item={i} />
-                        <button
-                          className="launch icon"
-                          aria-label={"Open " + i.name}
-                          onClick={() => open(i)}
-                        >
-                          <ArrowUpRight />
-                        </button>
-                      </div>
-                      <div className="caption">
-                        <button className="title" onClick={() => open(i)}>
-                          <strong>{i.name}</strong>
-                          <TriggerLabel item={i} />
-                          {(list || q) && <p>{i.info}.</p>}
-                        </button>
-                        <Copy
-                          label="Copy AI prompt"
-                          quickFor={i.name}
-                          value={promptFor(i, initial(i))}
-                        />
-                        {bookmark(i.id)}
-                      </div>
-                    </article>
+                    <button className="term" key={i.id} onClick={() => open(i)}>
+                      <strong>{i.name}</strong>
+                      <small>
+                        {terms.includes(i.id)
+                          ? "Technical term"
+                          : "Descriptive name"}
+                      </small>
+                      <span>
+                        {i.info}. Also called {i.aliases}.
+                      </span>
+                    </button>
                   ))}
                 </div>
-                {!visible.length && (
-                  <div className="empty">
-                    {q
-                      ? "No matches. Try fewer words."
-                      : page === "Favorites"
-                        ? "Bookmark an effect to see it here."
-                        : page === "Collections"
-                          ? "Open an effect and choose Add to collection."
-                          : "No effects here yet."}
-                    <button onClick={() => navigate("Gallery")}>
-                      Browse gallery
-                    </button>
+              ) : (
+                <>
+                  {page === "Collections" && (
+                    <div className="row">
+                      <button onClick={() => groupSet("")}>
+                        All collections
+                      </button>
+                      {Object.keys(collections).map((n) => (
+                        <button
+                          key={n}
+                          className={group === n ? "active" : ""}
+                          onClick={() => groupSet(n)}
+                        >
+                          {n}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  <div className="filters">
+                    <div className="row">
+                      {filters.map((n, j) => {
+                        const Icon = actions[j];
+                        return (
+                          <button
+                            key={n}
+                            aria-pressed={filter === n}
+                            aria-label={n}
+                            className={filter === n ? "chosen" : ""}
+                            onClick={() => choose(n)}
+                          >
+                            {j > 0 && <Icon />}
+                            {j === 0 ? "All effects" : n}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <div className="presentation">
+                      <StackPicker />
+                      <label className="sort">
+                        <ArrowDownWideNarrow />
+                        {sort}
+                        <ChevronDown />
+                        <select
+                          aria-label="Sort effects"
+                          value={sort}
+                          onChange={(e) => order(e.target.value)}
+                        >
+                          {["Featured", "A–Z", "Category"].map((s) => (
+                            <option key={s}>{s}</option>
+                          ))}
+                        </select>
+                      </label>
+                      <div className="views">
+                        <button
+                          aria-label="Grid view"
+                          className={!list ? "chosen" : ""}
+                          onClick={() => toggle(false)}
+                        >
+                          <Grid2X2 />
+                        </button>
+                        <button
+                          aria-label="List view"
+                          className={list ? "chosen" : ""}
+                          onClick={() => toggle(true)}
+                        >
+                          <List />
+                        </button>
+                      </div>
+                    </div>
                   </div>
-                )}
-              </>
-            )}
-          </ErrorBoundary>
-        </section>
-      </main>
-      {detail && (
-        <Overlay key={detail.id} close={closeDetail}>
-          <ErrorBoundary onReset={closeDetail}>
-            <Details
-              item={byId(detail.id)}
-              o={detail.o}
-              open={open}
-              star={bookmark(detail.id)}
-              groups={Object.keys(collections)}
-              add={(n) =>
-                collect({
-                  ...collections,
-                  [n]: [...new Set([...(collections[n] ?? []), detail.id])],
-                })
-              }
-            />
-          </ErrorBoundary>
-        </Overlay>
-      )}
-      {help && (
-        <Overlay close={() => show(false)}>
-          <div className="pad">
-            <h2>Keyboard shortcuts</h2>
-            {[
-              "/   Search gallery",
-              "R   Random effect",
-              "[   Toggle sidebar",
-              "Enter or space   Activate focused preview",
-              "Esc   Close dialog",
-              "?   Show shortcuts",
-            ].map((n) => (
-              <p key={n}>{n}</p>
-            ))}
-          </div>
-        </Overlay>
-      )}
-    </div>
+                  <div className={list ? "listing" : "grid"}>
+                    {visible.map((i) => (
+                      <article key={i.id}>
+                        <div className="canvas">
+                          <Preview item={i} />
+                          <button
+                            className="launch icon"
+                            aria-label={"Open " + i.name}
+                            onClick={() => open(i)}
+                          >
+                            <ArrowUpRight />
+                          </button>
+                        </div>
+                        <div className="caption">
+                          <button className="title" onClick={() => open(i)}>
+                            <strong>{i.name}</strong>
+                            <TriggerLabel item={i} />
+                            {(list || q) && <p>{i.info}.</p>}
+                          </button>
+                          <Copy
+                            label="Copy AI prompt"
+                            quickFor={i.name}
+                            value={promptFor(i, initial(i), stack)}
+                          />
+                          {bookmark(i.id)}
+                        </div>
+                      </article>
+                    ))}
+                  </div>
+                  {!visible.length && (
+                    <div className="empty">
+                      {q
+                        ? "No matches. Try fewer words, or a word such as button, list, text or chart."
+                        : page === "Favorites"
+                          ? "Bookmark an effect to see it here."
+                          : page === "Collections"
+                            ? "Open an effect and choose Add to collection."
+                            : "No effects here yet."}
+                      <button onClick={() => navigate("Gallery")}>
+                        Browse gallery
+                      </button>
+                    </div>
+                  )}
+                </>
+              )}
+            </ErrorBoundary>
+          </section>
+        </main>
+        {detail && (
+          <Overlay key={detail.id} close={closeDetail}>
+            <ErrorBoundary onReset={closeDetail}>
+              <Details
+                item={byId(detail.id)}
+                o={detail.o}
+                open={open}
+                star={bookmark(detail.id)}
+                groups={Object.keys(collections)}
+                add={(n) => collect((old) => addTo(old, n, [detail.id]))}
+                lookup={(tag) => {
+                  closeDetail();
+                  navigate("Gallery");
+                  query(tag);
+                }}
+              />
+            </ErrorBoundary>
+          </Overlay>
+        )}
+        {help && (
+          <Overlay close={() => show(false)}>
+            <div className="pad">
+              <h2>Keyboard shortcuts</h2>
+              {[
+                "/   Search gallery",
+                "R   Random effect",
+                "[   Toggle sidebar",
+                "Enter or space   Activate focused preview",
+                "Esc   Close dialog",
+                "?   Show shortcuts",
+              ].map((n) => (
+                <p key={n}>{n}</p>
+              ))}
+            </div>
+          </Overlay>
+        )}
+      </div>
+    </StackContext>
   );
 }
 function Overlay({
@@ -687,6 +633,7 @@ function Details({
   star,
   groups,
   add,
+  lookup,
 }: {
   item: Item;
   o: Settings;
@@ -694,7 +641,9 @@ function Details({
   star: React.ReactNode;
   groups: string[];
   add: (s: string) => void;
+  lookup: (tag: string) => void;
 }) {
+  const { stack } = useContext(StackContext);
   const [o, set] = useState(base),
     [presets, store] = useStore<Record<string, Settings>>(
       "presets-" + item.id,
@@ -703,7 +652,7 @@ function Details({
     [added, mark] = useState(""),
     frame = useRef<HTMLDivElement>(null),
     clock = useClock(playtime(o));
-  const prompt = promptFor(item, o);
+  const prompt = promptFor(item, o, stack);
   const url =
     location.href.split("#")[0] +
     "#" +
@@ -735,14 +684,25 @@ function Details({
           {item.trigger} · {item.info}. Use for {item.use.toLowerCase()}.
         </p>
         <div className="row prompt-actions">
+          <StackPicker />
           <Copy label="Copy AI prompt" value={prompt} />
-
           <Copy label="Share link" value={url} />
         </div>
         <details className="prompt-preview">
           <summary>Preview AI prompt</summary>
           <p>{prompt}</p>
         </details>
+        <div className="chips tags">
+          {tagsFor(item).map((tag) => (
+            <button
+              key={tag}
+              aria-label={"Search " + tag}
+              onClick={() => lookup(tag)}
+            >
+              #{tag}
+            </button>
+          ))}
+        </div>
         <h3>Related effects</h3>
         <div className="row">
           {related(item).map((i) => (

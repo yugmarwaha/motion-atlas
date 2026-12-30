@@ -1,43 +1,19 @@
-import { useState, useEffect } from "react";
+import { createContext, useContext, useState } from "react";
 import { ease } from "./effects/timing";
 import { Effect } from "./effects";
-import { Sparkles, Check, Link2, AlertCircle } from "lucide-react";
+import {
+  Sparkles,
+  Check,
+  Link2,
+  AlertCircle,
+  Layers,
+  ChevronDown,
+} from "lucide-react";
 import { type Item, items } from "./catalog";
-export const defaults = {
-  duration: 1200,
-  easing: "Ease in-out",
-  intensity: 100,
-  curve: [0.2, 0.8, 0.4, 1],
-  stiffness: 150,
-  damping: 12,
-  mass: 1,
-};
-export type Settings = typeof defaults;
-export function initial(item: Item) {
-  return {
-    ...defaults,
-    duration:
-      item.trigger === "Auto" ? 2200 : item.trigger === "Hover" ? 360 : 700,
-  };
-}
-export function stored<T>(key: string, fallback: T): T {
-  try {
-    return JSON.parse(localStorage.getItem(key) ?? "null") ?? fallback;
-  } catch {
-    return fallback;
-  }
-}
-export function useStore<T>(key: string, def: T) {
-  const [state, set] = useState<T>(() => stored(key, def));
-  useEffect(() => {
-    try {
-      localStorage.setItem(key, JSON.stringify(state));
-    } catch {
-      // Storage can be blocked or full. Keep the value for this visit only.
-    }
-  }, [state, key]);
-  return [state, set] as const;
-}
+import { initial, type Settings } from "./settings";
+import { stacks, type Stack } from "./stacks";
+export { defaults, initial, type Settings } from "./settings";
+export { useStore } from "./store";
 export const byId = (id: string) => items.find((i) => i.id === id) ?? items[0];
 export function Preview({
   item,
@@ -259,5 +235,29 @@ export function Copy({
         {status || label}
       </span>
     </button>
+  );
+}
+
+export const StackContext = createContext<{
+  stack: Stack;
+  choose: (stack: Stack) => void;
+}>({ stack: stacks[0], choose: () => {} });
+export function StackPicker() {
+  const { stack, choose } = useContext(StackContext);
+  return (
+    <label className="sort stack">
+      <Layers />
+      {stack}
+      <ChevronDown />
+      <select
+        aria-label="Stack for AI prompts"
+        value={stack}
+        onChange={(e) => choose(e.target.value as Stack)}
+      >
+        {stacks.map((name) => (
+          <option key={name}>{name}</option>
+        ))}
+      </select>
+    </label>
   );
 }

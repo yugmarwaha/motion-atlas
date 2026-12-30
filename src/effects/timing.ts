@@ -45,16 +45,17 @@ export function landing(p: number) {
   const u = clamp((1 - p) * 5);
   return u * u * (3 - 2 * u);
 }
+/** Bézier control points for every easing except springs. */
+export function bezierOf(o: Pick<Timing, "easing" | "curve">) {
+  if (o.easing === "Linear") return [0, 0, 1, 1];
+  if (o.easing === "Custom") return o.curve;
+  return o.easing === "Ease out" ? [0.2, 0.8, 0.3, 1] : [0.42, 0, 0.58, 1];
+}
 export function ease(p: number, o: Timing) {
   if (o.easing === "Linear") return p;
   if (o.easing === "Spring")
     return 1 - springAt((p * playtime(o)) / 1000, o).distance * landing(p);
-  const [x, y, u, v] =
-    o.easing === "Custom"
-      ? o.curve
-      : o.easing === "Ease out"
-        ? [0.2, 0.8, 0.3, 1]
-        : [0.42, 0, 0.58, 1];
+  const [x, y, u, v] = bezierOf(o);
   const f = (a: number, b: number, t: number) =>
     3 * t * (1 - t) * ((1 - t) * a + t * b) + t ** 3;
   let l = 0,
