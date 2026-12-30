@@ -54,11 +54,11 @@ import {
   useStore,
   byId,
   initial,
-  promptFor,
   type Settings,
 } from "./shared";
 import { Lab, Compare, Transport, useClock } from "./studio";
 import { ErrorBoundary } from "./boundary";
+import { promptFor } from "./prompts";
 import { playtime } from "./effects/runtime";
 import "./style.css";
 const sections = [

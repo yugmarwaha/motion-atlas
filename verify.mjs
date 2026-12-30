@@ -10,7 +10,8 @@ export async function verify(page, browser) {
   const records = await page.evaluate(async () => {
     const { items } = await import("/src/catalog.ts");
     const { isolatedEffect } = await import("/tests/isolated-effect.ts");
-    const { initial, promptFor } = await import("/src/shared.tsx");
+    const { initial } = await import("/src/shared.tsx");
+    const { promptFor } = await import("/src/prompts.ts");
     return items.map((i, j) => {
       const settings = {
         ...initial(i),
@@ -39,6 +40,14 @@ export async function verify(page, browser) {
     );
     assert.match(r.prompt, /870ms/);
     assert.match(r.prompt, /93%/);
+    assert.doesNotMatch(r.prompt, /undefined|NaN/);
+    const specifics = r.prompt
+      .slice(r.prompt.indexOf(r.info) + r.info.length + 1)
+      .split(" Trigger on ")[0]
+      .trim();
+    assert.ok(specifics.length > 50, r.id + " needs a specific prompt");
+    if (r.settings.easing === "Spring")
+      assert.match(r.prompt, /settles exactly on its target, about 1239ms/);
     writeFileSync(root + "/" + r.id + ".tsx", r.code);
     imports += "import Demo" + index + ' from "./' + r.id + '"\n';
   }

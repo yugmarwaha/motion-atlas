@@ -259,7 +259,7 @@ export function Lab() {
               ? "%"
               : "px") +
           " over " +
-          t.duration +
+          playtime(t) +
           "ms starting at " +
           t.delay +
           "ms, " +

@@ -26,4 +26,4 @@ With Google Chrome installed and the development server running, run `npm run li
 
 ## Adding a pattern
 
-Add a row in src/catalog.ts, an exported React function in src/effects/patterns.tsx and, when needed, a trigger or design mapping in src/effects/index.tsx. Keep shared declarations as named top-level exports so the isolated visual tests can resolve their dependencies. Update the registry count assertions and verify the output in isolation.
+Add a row in src/catalog.ts, an exported React function in src/effects/patterns.tsx, a description of its elements, sizes and motion in src/prompts.ts and, when needed, a trigger or design mapping in src/effects/index.tsx. Keep shared declarations as named top-level exports so the isolated visual tests can resolve their dependencies. Update the registry count assertions and verify the output in isolation.
