@@ -19,15 +19,19 @@ await page.goto("http://127.0.0.1:5173");
 await page.waitForTimeout(1300);
 await page.screenshot({ path: "/tmp/gallery.png" });
 console.log(await page.locator("article").count());
-assert.equal(await page.locator("article").count(), 152);
+assert.equal(await page.locator("article").count(), 166);
 import { verify } from "./verify.mjs";
 await verify(page, browser);
 import { library } from "./tests/library.mjs";
 import { motion } from "./tests/motion.mjs";
+import { patterns } from "./tests/patterns.mjs";
+import { native } from "./tests/native.mjs";
 import { hosted, urls } from "./tests/urls.mjs";
 await library(browser, "http://127.0.0.1:5173");
 await urls(browser, "http://127.0.0.1:5173");
 await motion(browser, "http://127.0.0.1:5173");
+await patterns(browser, "http://127.0.0.1:5173");
+await native(browser, "http://127.0.0.1:5173");
 const spinner = page.getByLabel("Indeterminate spinner preview");
 await spinner.scrollIntoViewIfNeeded();
 await page.waitForTimeout(180);
@@ -166,7 +170,7 @@ await page.locator(".quiz .row button").first().click();
 await button("Next question").click();
 assert.equal(await page.locator(".quiz .row button").count(), 4);
 await nav("Glossary");
-assert.equal(await page.locator(".term").count(), 152);
+assert.equal(await page.locator(".term").count(), 166);
 await button("Change theme").click();
 await page.locator(".app.light").waitFor();
 await button("Change theme").click();
@@ -342,7 +346,7 @@ for (const [name, breakStorage] of [
   tab.on("pageerror", (e) => errors.push(name + " storage: " + e.message));
   await tab.goto("http://127.0.0.1:5173");
   await tab.locator("article").first().waitFor();
-  assert.equal(await tab.locator("article").count(), 152);
+  assert.equal(await tab.locator("article").count(), 166);
   await tab.getByLabel("Save favorite").first().click();
   await tab.getByLabel("Remove favorite").first().waitFor();
   await tab.locator(".title").first().click();
@@ -378,7 +382,7 @@ assert.equal(
 broken.once("dialog", (d) => d.accept());
 await clear.click();
 await broken.locator("article").first().waitFor();
-assert.equal(await broken.locator("article").count(), 152);
+assert.equal(await broken.locator("article").count(), 166);
 await damaged.close();
 const production = await context.newPage();
 production.on("pageerror", (e) => errors.push(e.message));
@@ -389,14 +393,14 @@ await production.route("https://motion.local/**", async (route) => {
 });
 await production.goto("https://motion.local/");
 await production.locator(".title").first().waitFor({ timeout: 5000 });
-assert.equal(await production.locator("article").count(), 152);
+assert.equal(await production.locator("article").count(), 166);
 await production.locator(".title").first().click();
 await production.getByText("Preview AI prompt").click();
 assert.equal(
   await production.locator(".prompt-preview p").textContent(),
   quick,
 );
-assert.equal(await production.locator(".quick").count(), 152);
+assert.equal(await production.locator(".quick").count(), 166);
 assert.deepEqual(errors, []);
 console.log(
   "Production bundle, clipboard, AI prompts, presets, gallery and mobile checks passed.",

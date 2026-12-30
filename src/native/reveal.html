@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width" />
+  <title>Scroll-triggered reveal</title>
+  <style>
+    body {
+      margin: 0;
+      background: #1a1a1d;
+      color: #f4f1e8;
+      font:
+        600 16px/1.4 system-ui,
+        sans-serif;
+    }
+
+    main {
+      display: grid;
+      gap: 24px;
+      padding: 40vh 24px;
+      max-width: 420px;
+      margin: auto;
+    }
+    article {
+      height: 110px;
+      padding: 20px;
+      border-radius: 14px;
+      background: var(--color);
+      color: #19191c;
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      @supports (animation-timeline: scroll()) {
+        article {
+          animation: enter 1ms linear both;
+          animation-timeline: view();
+          /* From the first visible pixel until the card is 35% of the way up. */
+          animation-range: entry 0% cover 35%;
+        }
+        @keyframes enter {
+          from {
+            opacity: 0.22;
+            translate: 0 57px;
+          }
+        }
+      }
+    }
+  </style>
+  <main>
+    <article style="--color: #ff7a45">Coast</article>
+    <article style="--color: #b9a2ff">Valley</article>
+    <article style="--color: #c8f08f">Summit</article>
+    <article style="--color: #ffc04d">Harbor</article>
+    <article style="--color: #8fd0ff">Forest</article>
+  </main>
+</html>

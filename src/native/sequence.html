@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width" />
+  <title>Scroll-driven image sequence</title>
+  <style>
+    @property --frame {
+      syntax: "<integer>";
+      inherits: true;
+      initial-value: 9;
+    }
+
+    body {
+      margin: 0;
+      background: #1a1a1d;
+      color: #f4f1e8;
+      font:
+        600 16px/1.4 system-ui,
+        sans-serif;
+    }
+
+    /* The page is four screens tall. The stage stays while it scrolls past. */
+    main {
+      height: 400vh;
+    }
+    .stage {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      display: grid;
+      place-items: center;
+      overflow: clip;
+    }
+
+    figure {
+      margin: 0;
+      display: grid;
+      justify-items: center;
+      gap: 18px;
+    }
+    .moon {
+      position: relative;
+      width: 109px;
+      height: 109px;
+      border-radius: 50%;
+      overflow: clip;
+      background: radial-gradient(circle at 40% 35%, #fff9e6, #cfc7b0);
+    }
+    /* The shadow moves 14px per frame and covers the moon at frame 9. */
+    .moon::after {
+      content: "";
+      position: absolute;
+      inset: -2px;
+      border-radius: 50%;
+      background: #1a1a1d;
+      translate: calc((var(--frame) - 9) * 14px + 28px);
+    }
+    figcaption::after {
+      counter-reset: frame var(--frame);
+      content: "Frame " counter(frame) " of 17";
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      @supports (animation-timeline: scroll()) {
+        figure {
+          animation: play 1ms steps(17, jump-none) both;
+          animation-timeline: scroll();
+        }
+        .moon::after {
+          translate: calc((var(--frame) - 9) * 14px);
+        }
+        @keyframes play {
+          from {
+            --frame: 1;
+          }
+          to {
+            --frame: 17;
+          }
+        }
+      }
+    }
+  </style>
+  <main>
+    <div class="stage">
+      <figure>
+        <div class="moon"></div>
+        <figcaption></figcaption>
+      </figure>
+    </div>
+  </main>
+</html>

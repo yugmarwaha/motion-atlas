@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width" />
+  <title>Pinned section</title>
+  <style>
+    body {
+      margin: 0;
+      background: #1a1a1d;
+      color: #f4f1e8;
+      font:
+        600 16px/1.4 system-ui,
+        sans-serif;
+    }
+
+    header,
+    footer {
+      height: 60vh;
+      display: grid;
+      place-items: center;
+      color: #a9a9b2;
+    }
+    section {
+      display: grid;
+      gap: 14px;
+      justify-items: center;
+    }
+    /* Sticky does the pinning, in every browser and without a timeline. The
+     heading stays at 42% of the screen until its section runs out. */
+    h2 {
+      position: sticky;
+      top: 42vh;
+      z-index: 1;
+      margin: 0;
+      font-size: 34px;
+      text-shadow: 0 2px 14px #000;
+    }
+    .block {
+      width: min(320px, 80vw);
+      height: 84px;
+      border-radius: 14px;
+      background: var(--color);
+    }
+  </style>
+  <header>Scroll down</header>
+  <section>
+    <h2>Chapter 01</h2>
+    <div class="block" style="--color: #5a2a1c"></div>
+    <div class="block" style="--color: #3d3560"></div>
+    <div class="block" style="--color: #3c5230"></div>
+    <div class="block" style="--color: #5f4a1c"></div>
+    <div class="block" style="--color: #2a4a60"></div>
+    <div class="block" style="--color: #5c3346"></div>
+    <div class="block" style="--color: #5a2a1c"></div>
+  </section>
+  <footer>The heading has left</footer>
+</html>

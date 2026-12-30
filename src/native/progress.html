@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width" />
+  <title>Scroll progress indicator</title>
+  <style>
+    body {
+      margin: 0;
+      background: #1a1a1d;
+      color: #f4f1e8;
+      font:
+        600 16px/1.4 system-ui,
+        sans-serif;
+    }
+
+    .bar {
+      position: fixed;
+      inset: 0 0 auto;
+      height: 5px;
+      background: #ff5a2a;
+      transform-origin: left;
+      /* Hidden wherever scroll timelines are missing. */
+      scale: 0 1;
+    }
+    article {
+      max-width: 420px;
+      margin: auto;
+      padding: 40px 24px;
+      font-weight: 400;
+    }
+    @supports (animation-timeline: scroll()) {
+      /* It only reports the position, so it also runs with reduced motion. */
+      .bar {
+        animation: fill 1ms linear both;
+        animation-timeline: scroll();
+      }
+      @keyframes fill {
+        to {
+          scale: 1;
+        }
+      }
+    }
+  </style>
+  <div class="bar" aria-hidden="true"></div>
+  <article>
+    <h1>Reading progress</h1>
+    <p>
+      Motion works best when it answers a question. Where did this come from,
+      where did it go, and how much is left? A thin bar answers the last one
+      without asking for attention.
+    </p>
+    <p>
+      Motion works best when it answers a question. Where did this come from,
+      where did it go, and how much is left? A thin bar answers the last one
+      without asking for attention.
+    </p>
+    <p>
+      Motion works best when it answers a question. Where did this come from,
+      where did it go, and how much is left? A thin bar answers the last one
+      without asking for attention.
+    </p>
+    <p>
+      Motion works best when it answers a question. Where did this come from,
+      where did it go, and how much is left? A thin bar answers the last one
+      without asking for attention.
+    </p>
+    <p>
+      Motion works best when it answers a question. Where did this come from,
+      where did it go, and how much is left? A thin bar answers the last one
+      without asking for attention.
+    </p>
+    <p>
+      Motion works best when it answers a question. Where did this come from,
+      where did it go, and how much is left? A thin bar answers the last one
+      without asking for attention.
+    </p>
+    <p>
+      Motion works best when it answers a question. Where did this come from,
+      where did it go, and how much is left? A thin bar answers the last one
+      without asking for attention.
+    </p>
+  </article>
+</html>

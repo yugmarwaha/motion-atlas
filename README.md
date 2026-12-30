@@ -2,7 +2,7 @@
 
 [**Live demo on Vercel**](https://motion-atlas-rust.vercel.app/)
 
-A React and TypeScript gallery of 152 motion patterns in 14 categories. Search, playback and favorites work locally without a backend, token or account.
+A React and TypeScript gallery of 166 motion patterns in 17 categories. Search, playback and favorites work locally without a backend, token or account.
 
 ## Local development
 
@@ -20,6 +20,8 @@ Use the circular arrow beside the timeline to return to direct interaction. Ever
 
 Choose React + Motion, CSS, GSAP, Tailwind or Vue in the stack picker. Every copied prompt then describes how to build the effect in that stack, with the exact timing in its syntax. Search understands common synonyms such as modal, throbber or sidebar, and the tags in an effect open related searches.
 
+Scroll effects and page transitions also have a native version, such as Native scroll-driven CSS or Native View Transitions, below their prompt. The frame runs a complete HTML document without any library, and Copy HTML gives you exactly that document. Page transitions use your duration and easing. Browsers without the feature show a still or instant fallback and say so.
+
 The Laboratory combines tracks. Select an effect row to edit it, check its box to include it, then scrub or play the timeline. Use Custom easing for draggable Bézier handles. Compare uses three configurable tracks with one shared clock. Press ? for shortcuts.
 
 ## Vercel
@@ -32,4 +34,4 @@ With Google Chrome installed and the development server running, run `npm run li
 
 ## Adding a pattern
 
-Add a row in src/catalog.ts, an exported React function in src/effects/patterns.tsx, a description of its elements, sizes and motion in src/prompts.ts, tags in src/search.ts, a reduced motion alternative in src/effects/reduced.ts, the properties it animates in src/cost.ts and, when needed, a trigger or design mapping in src/effects/spec.ts. Keep shared declarations as named top-level exports so the isolated visual tests can resolve their dependencies. Run `npm run cards -- <id>` with the development server running to render its share image into public/cards. Update the registry count assertions and verify the output in isolation.
+Add a row in src/catalog.ts, an exported React function in src/effects/patterns.tsx, a description of its elements, sizes and motion in src/prompts.ts, tags in src/search.ts, a reduced motion alternative in src/effects/reduced.ts, the properties it animates in src/cost.ts and, when needed, a trigger or design mapping in src/effects/spec.ts. Keep shared declarations as named top-level exports so the isolated visual tests can resolve their dependencies. A scroll effect or page transition also needs a native document in src/native, which has to work on its own, without the feature and with reduced motion. Run `npm run cards -- <id>` with the development server running to render its share image into public/cards. Update the registry count assertions and verify the output in isolation.
