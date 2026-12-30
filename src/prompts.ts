@@ -1,6 +1,7 @@
 import type { Item } from "./catalog";
-import { spec } from "./effects";
-import { playtime, type Timing } from "./effects/runtime";
+import { spec } from "./effects/spec";
+import { playtime, type Timing } from "./effects/timing";
+import { stackBrief, stacks, stackTiming, type Stack } from "./stacks";
 
 type Scale = {
   k: number;
@@ -381,7 +382,7 @@ const triggers: Record<string, string> = {
   useCoast: "pointer drag with touch support",
 };
 
-export function promptFor(i: Item, o: Timing) {
+export function promptFor(i: Item, o: Timing, stack: Stack = stacks[0]) {
   const easing =
     o.easing +
     (o.easing === "Custom"
@@ -398,6 +399,7 @@ export function promptFor(i: Item, o: Timing) {
     (length > o.duration
       ? `Let the spring run on until it settles exactly on its target, about ${length}ms. `
       : "") +
+    `${stackTiming(stack, o)} ${stackBrief(stack, spec(i).interaction)} ` +
     "Preserve hit targets and respect prefers-reduced-motion."
   );
 }

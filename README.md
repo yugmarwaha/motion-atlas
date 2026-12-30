@@ -12,7 +12,9 @@ Use Node 22.18+ and npm. Run `npm ci` and `npm run dev` to start [Motion Atlas](
 
 Interact with a card or focus it and press Enter or Space. The sparkle icon copies an AI prompt with the default settings. Open an effect to customize its timing, easing and intensity. Preview AI prompt shows the exact text that Copy AI prompt sends to the clipboard.
 
-Use the circular arrow beside the timeline to return to direct interaction. Share links store settings in the URL fragment. Collections, presets, favorites and preferences stay in local storage.
+Use the circular arrow beside the timeline to return to direct interaction. Share links store settings in the URL fragment. Collections, presets, favorites and preferences stay in local storage. Saved items renames, deletes, exports and imports them.
+
+Choose React + Motion, CSS, GSAP, Tailwind or Vue in the stack picker. Every copied prompt then describes how to build the effect in that stack, with the exact timing in its syntax. Search understands common synonyms such as modal, throbber or sidebar, and the tags in an effect open related searches.
 
 The Laboratory combines tracks. Select an effect row to edit it, check its box to include it, then scrub or play the timeline. Use Custom easing for draggable Bézier handles. Compare uses three configurable tracks with one shared clock. Press ? for shortcuts.
 
@@ -26,4 +28,4 @@ With Google Chrome installed and the development server running, run `npm run li
 
 ## Adding a pattern
 
-Add a row in src/catalog.ts, an exported React function in src/effects/patterns.tsx, a description of its elements, sizes and motion in src/prompts.ts and, when needed, a trigger or design mapping in src/effects/index.tsx. Keep shared declarations as named top-level exports so the isolated visual tests can resolve their dependencies. Update the registry count assertions and verify the output in isolation.
+Add a row in src/catalog.ts, an exported React function in src/effects/patterns.tsx, a description of its elements, sizes and motion in src/prompts.ts, tags in src/search.ts and, when needed, a trigger or design mapping in src/effects/spec.ts. Keep shared declarations as named top-level exports so the isolated visual tests can resolve their dependencies. Update the registry count assertions and verify the output in isolation.
