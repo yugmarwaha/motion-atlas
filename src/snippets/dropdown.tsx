@@ -1,20 +1,30 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { AnimatePresence, motion, MotionConfig } from "motion/react";
 
 const transition = { duration: 0.36, ease: [0.22, 1, 0.36, 1] } as const;
 
 export default function Dropdown() {
   const [open, setOpen] = useState(false);
+  const opener = useRef<HTMLButtonElement>(null);
+  // The focused item disappears, so the focus goes back to the button.
+  const close = () => {
+    setOpen(false);
+    opener.current?.focus();
+  };
   return (
     <MotionConfig transition={transition} reducedMotion="user">
       <div
         style={{ position: "relative", display: "inline-block" }}
-        onKeyDown={(e) => e.key === "Escape" && setOpen(false)}
+        onKeyDown={(e) => e.key === "Escape" && open && close()}
         onBlur={(e) => {
           if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false);
         }}
       >
-        <button aria-expanded={open} onClick={() => setOpen(!open)}>
+        <button
+          ref={opener}
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+        >
           Options
         </button>
         <AnimatePresence>
@@ -37,7 +47,7 @@ export default function Dropdown() {
               }}
             >
               {["Rename", "Duplicate", "Archive"].map((label) => (
-                <button key={label} onClick={() => setOpen(false)}>
+                <button key={label} onClick={close}>
                   {label}
                 </button>
               ))}

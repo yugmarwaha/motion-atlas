@@ -27,6 +27,7 @@ export default function HoldToDelete() {
   return (
     <button
       onPointerDown={(e) => {
+        if (e.button) return;
         e.currentTarget.setPointerCapture(e.pointerId);
         press();
       }}

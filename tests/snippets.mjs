@@ -92,7 +92,7 @@ const checks = {
     for (const item of await root.locator("li").all())
       assert.equal(await opacity(item), "1");
   },
-  async shared({ by, rest }) {
+  async shared({ page, by, rest }) {
     await by(...name("Open picture")).click();
     await rest();
     const large = await by(...name("Close picture")).boundingBox();
@@ -101,6 +101,12 @@ const checks = {
     await rest();
     const small = await by(...name("Open picture")).boundingBox();
     assert.ok(Math.abs(small.width - 96) < 1);
+    // The button that was used is gone, so its replacement has the focus.
+    for (const next of ["Close picture", "Open picture"]) {
+      await page.keyboard.press("Enter");
+      await rest();
+      assert.equal(await focusedName(page), next);
+    }
   },
   async insert({ by, root, rest }) {
     await by(...name("Add")).click();
@@ -122,6 +128,24 @@ const checks = {
     await page.keyboard.press("Escape");
     await rest();
     assert.equal(await by(...name("Rename")).count(), 0);
+    // Escape and choosing an item both give the focus back.
+    for (const key of ["Escape", "Enter"]) {
+      await button.press("Enter");
+      await rest();
+      await page.keyboard.press("Tab");
+      assert.equal(await focused(page), "Rename");
+      await page.keyboard.press(key);
+      await rest();
+      assert.equal(await by(...name("Rename")).count(), 0);
+      assert.equal(await focused(page), "Options");
+    }
+    // Leaving with Tab closes it without pulling the focus back.
+    await button.press("Enter");
+    await rest();
+    await page.keyboard.press("Shift+Tab");
+    await rest();
+    assert.equal(await by(...name("Rename")).count(), 0);
+    assert.notEqual(await focused(page), "Options");
   },
   async toast({ by, root, rest }) {
     await by(...name("Save")).click();
@@ -244,7 +268,20 @@ const checks = {
     assert.equal(await button.locator("span").count(), 1);
   },
   async check({ page, by, root, rest }) {
-    await by(...name("Pack the tent", "checkbox")).focus();
+    const box = by(...name("Pack the tent", "checkbox"));
+    const ring = () =>
+      box.evaluate((el) => {
+        const { outlineStyle, outlineWidth, opacity } = getComputedStyle(el);
+        const { width } = el.getBoundingClientRect();
+        return [
+          outlineStyle !== "none" && parseFloat(outlineWidth) > 0,
+          opacity,
+          width,
+        ];
+      });
+    assert.deepEqual(await ring(), [false, "1", 26]);
+    await page.keyboard.press("Tab");
+    assert.deepEqual(await ring(), [true, "1", 26]);
     await page.keyboard.press("Space");
     await rest();
     assert.equal(await opacity(root.locator("path")), "1");
@@ -325,6 +362,11 @@ const checks = {
   async hold({ page, by, rest }) {
     const button = by("button");
     await button.hover();
+    // Only the main button counts.
+    await page.mouse.down({ button: "right" });
+    await rest();
+    assert.match(await button.innerText(), /Hold to delete/);
+    await page.mouse.up({ button: "right" });
     await page.mouse.down();
     await page.waitForTimeout(150);
     await page.mouse.up();
@@ -370,6 +412,8 @@ const words = (l) =>
   );
 const focused = (page) =>
   page.evaluate(() => document.activeElement.textContent);
+const focusedName = (page) =>
+  page.evaluate(() => document.activeElement.getAttribute("aria-label"));
 const shift = (l, axis = "f") =>
   l.evaluate(
     (el, axis) => new DOMMatrix(getComputedStyle(el).transform)[axis],
