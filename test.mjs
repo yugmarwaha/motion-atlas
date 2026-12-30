@@ -164,9 +164,91 @@ assert.equal(await page.locator(".term").count(), 152);
 await button("Change theme").click();
 await page.locator(".app.light").waitFor();
 await button("Change theme").click();
+const spring = {
+  duration: 300,
+  easing: "Spring",
+  intensity: 100,
+  curve: [0.2, 0.8, 0.4, 1],
+  stiffness: 50,
+  damping: 12,
+  mass: 1,
+};
+const unsettled = await page.evaluate(async (base) => {
+  const { ease, playtime } = await import("/src/effects/runtime.tsx");
+  const failures = [];
+  for (const stiffness of [10, 150, 500])
+    for (const damping of [1, 12, 60])
+      for (const mass of [0.1, 1, 5])
+        for (const duration of [100, 700, 4000]) {
+          const o = { ...base, stiffness, damping, mass, duration };
+          if (
+            ease(0, o) !== 0 ||
+            ease(1, o) !== 1 ||
+            Math.abs(ease(0.999, o) - 1) > 0.001 ||
+            playtime(o) < duration
+          )
+            failures.push(o);
+        }
+  return failures;
+}, spring);
+assert.deepEqual(unsettled, []);
+const thumb = () =>
+  modal
+    .locator(".pattern span")
+    .last()
+    .evaluate((el) => +el.style.transform.match(/-?[\d.]+/)[0]);
+await page.goto(
+  "http://127.0.0.1:5173/#" +
+    encodeURIComponent(JSON.stringify({ id: "toggle", o: spring })),
+);
+await page.reload();
+await modal.waitFor();
+await modal.locator(".pattern").click();
+await page.waitForTimeout(2200);
+assert.equal(await thumb(), 21.5);
+await modal.locator(".pattern").click();
+await page.waitForTimeout(2200);
+assert.equal(await thumb(), -21.5);
+await page.keyboard.press("Escape");
+await nav("Laboratory");
+await button("Reset all").click();
+const lift = () =>
+  page
+    .locator(".prop")
+    .nth(2)
+    .evaluate((el) => el.style.transform);
+const resting = await lift();
+await page.locator(".hit").hover();
+await page.waitForTimeout(1700);
+assert.equal(await lift(), "translateY(-35px) rotateY(68deg) scale(1)");
+await page.mouse.move(5, 5);
+await page.waitForTimeout(2200);
+assert.equal(await lift(), resting);
+await page.locator(".properties select").first().selectOption("Spring");
+await page.locator(".transport button").first().click();
+await page.waitForTimeout(1900);
+assert.equal(await lift(), "translateY(-35px) rotateY(68deg) scale(1)");
+await button("Reset all").click();
 await nav("Gallery");
 for (const name of ["Click", "Scroll", "Drag", "Hover", "All"])
   await button(name).click();
+await page.locator("h1").click();
+for (const modifier of ["Control", "Meta", "Alt", "Shift"]) {
+  await page.evaluate(
+    (key) =>
+      document.body.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "r", [key]: true, bubbles: true }),
+      ),
+    { Control: "ctrlKey", Meta: "metaKey", Alt: "altKey", Shift: "shiftKey" }[
+      modifier
+    ],
+  );
+  await page.waitForTimeout(60);
+  assert.equal(await modal.count(), 0, modifier + "+R opened an effect");
+}
+await page.keyboard.press("r");
+await modal.waitFor();
+await page.keyboard.press("Escape");
 const layer = page.locator("article .pattern").nth(3);
 await layer.focus();
 const prior = await snapshot(layer);
@@ -228,6 +310,61 @@ assert.ok(
     .locator("dialog")
     .evaluate((el) => el.scrollWidth <= el.clientWidth),
 );
+for (const [name, breakStorage] of [
+  [
+    "blocked",
+    () =>
+      Object.defineProperty(window, "localStorage", {
+        get() {
+          throw new DOMException("Access is denied", "SecurityError");
+        },
+      }),
+  ],
+  [
+    "full",
+    () => {
+      Storage.prototype.setItem = () => {
+        throw new DOMException("Full", "QuotaExceededError");
+      };
+    },
+  ],
+]) {
+  const isolated = await browser.newContext();
+  await isolated.addInitScript(breakStorage);
+  const tab = await isolated.newPage();
+  tab.setDefaultTimeout(6000);
+  tab.on("pageerror", (e) => errors.push(name + " storage: " + e.message));
+  await tab.goto("http://127.0.0.1:5173");
+  await tab.locator("article").first().waitFor();
+  assert.equal(await tab.locator("article").count(), 152);
+  await tab.getByLabel("Save favorite").first().click();
+  await tab.getByLabel("Remove favorite").first().waitFor();
+  await tab.locator(".title").first().click();
+  await tab.locator("dialog h2").waitFor();
+  await isolated.close();
+}
+assert.deepEqual(errors, []);
+const damaged = await browser.newContext();
+const broken = await damaged.newPage();
+broken.setDefaultTimeout(6000);
+await broken.goto("http://127.0.0.1:5173");
+await broken.evaluate(() => {
+  localStorage.setItem("lab-tracks", "{}");
+});
+await broken.reload();
+await broken.locator("nav button").filter({ hasText: "Laboratory" }).click();
+await broken.getByRole("alert").waitFor();
+await broken.screenshot({ path: "/tmp/page-error.png" });
+await broken.getByRole("button", { name: "Back to gallery" }).click();
+await broken.locator("article").first().waitFor();
+await broken.evaluate(() => localStorage.setItem("favorites", "{}"));
+await broken.reload();
+await broken.getByRole("alert").waitFor();
+await broken.screenshot({ path: "/tmp/app-error.png" });
+await broken.getByRole("button", { name: /^Clear saved/ }).click();
+await broken.locator("article").first().waitFor();
+assert.equal(await broken.locator("article").count(), 152);
+await damaged.close();
 const production = await context.newPage();
 production.on("pageerror", (e) => errors.push(e.message));
 await production.route("https://motion.local/**", async (route) => {

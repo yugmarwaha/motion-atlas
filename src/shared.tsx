@@ -30,95 +30,15 @@ export function stored<T>(key: string, fallback: T): T {
 export function useStore<T>(key: string, def: T) {
   const [state, set] = useState<T>(() => stored(key, def));
   useEffect(() => {
-    localStorage.setItem(key, JSON.stringify(state));
+    try {
+      localStorage.setItem(key, JSON.stringify(state));
+    } catch {
+      // Storage can be blocked or full. Keep the value for this visit only.
+    }
   }, [state, key]);
   return [state, set] as const;
 }
 export const byId = (id: string) => items.find((i) => i.id === id) ?? items[0];
-export function promptFor(i: Item, o: Settings) {
-  const k = o.intensity / 100;
-  const px = (n: number) => +(n * k).toFixed(2) + "px";
-  const details: Record<string, string> = {
-    books:
-      "Arrange seven upright spines at 24px intervals. Offset neighbors by " +
-      px(14) +
-      " each away from the active spine, lift it by an additional " +
-      px(16) +
-      " and add " +
-      (6 * k).toFixed(1) +
-      "° of rotation.",
-    magnet:
-      "Translate a 146×50px pill by " +
-      (45 * k).toFixed(1) +
-      "% of the horizontal and " +
-      (50 * k).toFixed(1) +
-      "% of the vertical pointer offset from center.",
-    layers:
-      "Project three 99px rounded squares at 45° with vertical scale 0.55. Increase their vertical spacing from 26px by " +
-      px(15) +
-      ".",
-    dock:
-      "Weight five icons by a Gaussian falloff with a 40px radius. Peak scale is " +
-      (1 + 0.55 * k).toFixed(2) +
-      ".",
-    cardflip:
-      "Rotate the face up to " +
-      180 * k +
-      "° and swap content halfway through.",
-    ripple:
-      "Clip a fading wave to a 126×44px pill and expand it to a radius of " +
-      px(130) +
-      ".",
-    toggle: "Move the 42px thumb " + px(43) + " across a 95px rounded track.",
-    parallax:
-      "Sample six mountain contours at offsets of " +
-      [1, 2, 3, 4, 5, 6].map((n) => px(25.2 * n)).join(", ") +
-      ".",
-    stagger:
-      "Animate five tiles upward by " +
-      px(57) +
-      " each. Offset the starts by 12% of the total duration.",
-    spring: "Display the displacement curve and track it with a moving dot.",
-    curtain:
-      "Clip a landscape to a 182×114px frame. Retract its cover upward from the bottom.",
-    type: "Type Motion in bold 48px type beside a blinking orange caret.",
-  };
-  return (
-    "Implement " +
-    i.name +
-    " (" +
-    i.aliases +
-    "). " +
-    i.info +
-    ". " +
-    (details[i.id] ? details[i.id] + " " : "") +
-    "Trigger on " +
-    ({
-      Hover: "pointer entry, tracking the pointer and reversing on leave",
-      Click: "click or keyboard activation",
-      Scroll: "local scrolling, mapping 450px to progress",
-      Drag: "pointer drag with touch support",
-      Auto: "automatic playback, repeating with a 650ms hold",
-    }[i.trigger] ?? i.trigger) +
-    ". Use " +
-    o.duration +
-    "ms per full transition with " +
-    o.easing +
-    (o.easing === "Custom"
-      ? " cubic-bezier(" + o.curve.join(", ") + ")"
-      : o.easing === "Spring"
-        ? " stiffness " +
-          o.stiffness +
-          ", damping " +
-          o.damping +
-          ", mass " +
-          o.mass
-        : "") +
-    " easing and " +
-    o.intensity +
-    "% intensity. Preserve hit targets and respect prefers-reduced-motion."
-  );
-}
 export function Preview({
   item,
   options,

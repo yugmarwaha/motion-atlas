@@ -13,7 +13,7 @@ import {
   useStore,
   type Settings,
 } from "./shared";
-import { ease, clamp } from "./effects/runtime";
+import { ease, clamp, playtime } from "./effects/runtime";
 export function useClock(duration: number) {
   const [time, seek] = useState<number>(),
     [slow, rate] = useState(false),
@@ -27,14 +27,15 @@ export function useClock(duration: number) {
     stop();
     seek(undefined);
   };
-  const play = (from = 0, to = 1) => {
+  const play = (from = 0, to = 1, length = duration) => {
     stop();
     start(true);
+    seek(from);
     const position = { p: from };
     ref.current = gsap
       .to(position, {
         p: to,
-        duration: (duration * Math.abs(to - from)) / 1000,
+        duration: (length * Math.abs(to - from)) / 1000,
         ease: "none",
         onUpdate: () => seek(position.p),
         onComplete: () => start(false),
@@ -106,14 +107,14 @@ export function Compare() {
       o: { ...defaults, easing },
     })),
   );
-  const total = Math.max(...tracks.map((t) => t.o.duration)),
+  const total = Math.max(...tracks.map((t) => playtime(t.o))),
     clock = useClock(total);
   return (
     <>
       <Transport clock={clock} />
       <div className="compare">
         {tracks.map(({ o, id }, i) => {
-          let p = clamp(((clock.time ?? 0) * total) / o.duration);
+          let p = clamp(((clock.time ?? 0) * total) / playtime(o));
           function set(v: Settings, item = id) {
             update(tracks.map((l, j) => (i === j ? { id: item, o: v } : l)));
           }
@@ -169,13 +170,39 @@ export function Lab() {
     [depth, perspective] = useStore("lab-depth", 700),
     [spring, bounce] = useStore("lab-spring", true),
     [trigger, mode] = useStore("lab-trigger", "Hover"),
-    [returning, reverse] = useState(false);
+    // Set while hovering or clicking drives the clock. It records where each
+    // track was, so interrupting a run continues from there. The transport
+    // always shows the plain forward timeline.
+    [run, begin] = useState<{ back: boolean; held: number[] }>();
   const idx = tracks.findIndex((t) => t.name === active),
     current = tracks[idx],
     enabled = tracks.filter((t) => t.enabled);
-  const total = Math.max(1, ...enabled.map((t) => t.duration + t.delay)),
+  const timing = (t: typeof current, back: boolean) =>
+      back ? { ...t, easing: "Spring" } : t,
+    length = (back: boolean) =>
+      Math.max(1, ...enabled.map((t) => playtime(timing(t, back)) + t.delay));
+  const back = !!run?.back && spring,
+    total = length(back),
     clock = useClock(total),
     p = clock.time ?? 0;
+  useEffect(() => {
+    if (!clock.playing && (p === 0 || p === 1)) begin(undefined);
+  }, [clock.playing, p]);
+  const transport: typeof clock = {
+    ...clock,
+    play: (from, to) => {
+      begin(undefined);
+      clock.play(from, to, length(false));
+    },
+    seek: (n) => {
+      begin(undefined);
+      clock.seek(n);
+    },
+    reset: () => {
+      begin(undefined);
+      clock.reset();
+    },
+  };
   const edit = (delta: Partial<typeof current>) =>
     set(tracks.map((t) => (t === current ? { ...t, ...delta } : t)));
   const move = (dir: number) => {
@@ -184,23 +211,28 @@ export function Lab() {
     list.splice(idx + dir, 0, current);
     set(list);
   };
+  const progress = (i: number) => {
+    const t = tracks.find((t) => t.name === names[i])!,
+      o = timing(t, back),
+      u = clamp((p * total - t.delay) / playtime(o));
+    if (!run) return ease(u, o);
+    const held = run.held[i];
+    if (!run.back) return held + (1 - held) * ease(u, o);
+    return held * (spring ? 1 - ease(1 - u, o) : ease(u, o));
+  };
   const value = (i: number) => {
-    let t = tracks.find((t) => t.name === names[i])!,
-      u = clamp((p * total - t.delay) / t.duration);
+    const t = tracks.find((t) => t.name === names[i])!;
     if (!t.enabled) return 0;
-    const progress =
-      returning && spring
-        ? 1 - ease(1 - u, { ...t, easing: "Spring" })
-        : ease(u, t);
     return (
-      (((u === 0 ? 0 : u === 1 ? 1 : progress) * t.intensity) / 100) *
-      (t.amount - (i === 4 ? 100 : 0))
+      ((progress(i) * t.intensity) / 100) * (t.amount - (i === 4 ? 100 : 0))
     );
   };
   const activate = (on: boolean) => {
-    reverse(!on);
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) clock.seek(+on);
-    else clock.play(p, +on);
+    if (!clock.playing && p === +on) return;
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches)
+      return transport.seek(+on);
+    begin({ back: !on, held: names.map((_, i) => progress(i)) });
+    clock.play(+!on, +on, length(!on && spring));
   };
   const summary =
     "Create a " +
@@ -227,7 +259,7 @@ export function Lab() {
               ? "%"
               : "px") +
           " over " +
-          t.duration +
+          playtime(t) +
           "ms starting at " +
           t.delay +
           "ms, " +
@@ -275,7 +307,7 @@ export function Lab() {
           ))}
           <button
             onClick={() => {
-              clock.reset();
+              transport.reset();
               set(initial);
               select(names[0]);
               pivot("center");
@@ -328,10 +360,10 @@ export function Lab() {
             className="hit"
             onPointerEnter={() => trigger === "Hover" && activate(true)}
             onPointerLeave={() => trigger === "Hover" && activate(false)}
-            onClick={() => activate(p < 0.5)}
+            onClick={() => activate(run ? run.back : p < 0.5)}
           />
         </div>
-        <Transport clock={clock} />
+        <Transport clock={transport} />
         <h3>
           Timeline · {Math.round(p * total)} / {total}ms
         </h3>
@@ -357,7 +389,7 @@ export function Lab() {
               <span
                 style={{
                   left: (100 * t.delay) / total + "%",
-                  width: (100 * t.duration) / total + "%",
+                  width: (100 * playtime(timing(t, back))) / total + "%",
                   opacity: t.enabled ? 1 : 0.15,
                 }}
               />
@@ -372,7 +404,7 @@ export function Lab() {
               set(
                 tracks.map((t) => {
                   let delay = offset;
-                  if (t.enabled) offset += t.duration;
+                  if (t.enabled) offset += playtime(t);
                   return { ...t, delay };
                 }),
               );

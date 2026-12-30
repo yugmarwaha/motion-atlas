@@ -54,10 +54,12 @@ import {
   useStore,
   byId,
   initial,
-  promptFor,
   type Settings,
 } from "./shared";
 import { Lab, Compare, Transport, useClock } from "./studio";
+import { ErrorBoundary } from "./boundary";
+import { promptFor } from "./prompts";
+import { playtime } from "./effects/runtime";
 import "./style.css";
 const sections = [
   "Gallery",
@@ -249,6 +251,10 @@ function App() {
     select({ id: i.id, o });
     record((r) => [i.id, ...r.filter((id) => id !== i.id)].slice(0, 40));
   };
+  const closeDetail = () => {
+    select(undefined);
+    history.replaceState(null, "", location.pathname);
+  };
   const random = () => open(items[Math.floor(Math.random() * items.length)]);
   const bookmark = (id: string) => (
     <button
@@ -295,10 +301,8 @@ function App() {
         e.preventDefault();
         if (document.fullscreenElement) return;
         if (help) show(false);
-        else if (detail) {
-          select(undefined);
-          history.replaceState(null, "", location.pathname);
-        } else query("");
+        else if (detail) closeDetail();
+        else query("");
         return;
       }
       if ((e.target as HTMLElement).matches("input,select,textarea") || detail)
@@ -308,7 +312,11 @@ function App() {
         navigate("Gallery");
         setTimeout(() => search.current?.focus(), 40);
       } else if (e.key === "?") show(true);
-      else if (e.key === "r") random();
+      else if (
+        e.key === "r" &&
+        !(e.ctrlKey || e.metaKey || e.altKey || e.shiftKey)
+      )
+        random();
       else if (e.key === "[") collapse(!closed);
     }
     window.addEventListener("keydown", keys);
@@ -453,161 +461,164 @@ function App() {
             <h1>{cat || (page === "Gallery" ? "Motion library" : page)}</h1>
             {gallery && <span className="badge">{visible.length}</span>}
           </div>
-          {page === "Laboratory" ? (
-            <Lab />
-          ) : page === "Compare" ? (
-            <Compare />
-          ) : page === "Quiz" ? (
-            <Quiz />
-          ) : page === "Glossary" ? (
-            <div>
-              {visible.map((i) => (
-                <button className="term" key={i.id} onClick={() => open(i)}>
-                  <strong>{i.name}</strong>
-                  <small>
-                    {terms.includes(i.id)
-                      ? "Technical term"
-                      : "Descriptive name"}
-                  </small>
-                  <span>
-                    {i.info}. Also called {i.aliases}.
-                  </span>
-                </button>
-              ))}
-            </div>
-          ) : (
-            <>
-              {page === "Collections" && (
-                <div className="row">
-                  <button onClick={() => groupSet("")}>All collections</button>
-                  {Object.keys(collections).map((n) => (
-                    <button
-                      key={n}
-                      className={group === n ? "active" : ""}
-                      onClick={() => groupSet(n)}
-                    >
-                      {n}
-                    </button>
-                  ))}
-                </div>
-              )}
-              <div className="filters">
-                <div className="row">
-                  {filters.map((n, j) => {
-                    const Icon = actions[j];
-                    return (
-                      <button
-                        key={n}
-                        aria-pressed={filter === n}
-                        aria-label={n}
-                        className={filter === n ? "chosen" : ""}
-                        onClick={() => choose(n)}
-                      >
-                        {j > 0 && <Icon />}
-                        {j === 0 ? "All effects" : n}
-                      </button>
-                    );
-                  })}
-                </div>
-                <div className="presentation">
-                  <label className="sort">
-                    <ArrowDownWideNarrow />
-                    {sort}
-                    <ChevronDown />
-                    <select
-                      aria-label="Sort effects"
-                      value={sort}
-                      onChange={(e) => order(e.target.value)}
-                    >
-                      {["Featured", "A–Z", "Category"].map((s) => (
-                        <option key={s}>{s}</option>
-                      ))}
-                    </select>
-                  </label>
-                  <div className="views">
-                    <button
-                      aria-label="Grid view"
-                      className={!list ? "chosen" : ""}
-                      onClick={() => toggle(false)}
-                    >
-                      <Grid2X2 />
-                    </button>
-                    <button
-                      aria-label="List view"
-                      className={list ? "chosen" : ""}
-                      onClick={() => toggle(true)}
-                    >
-                      <List />
-                    </button>
-                  </div>
-                </div>
-              </div>
-              <div className={list ? "listing" : "grid"}>
+          <ErrorBoundary key={page + cat} onReset={() => navigate("Gallery")}>
+            {page === "Laboratory" ? (
+              <Lab />
+            ) : page === "Compare" ? (
+              <Compare />
+            ) : page === "Quiz" ? (
+              <Quiz />
+            ) : page === "Glossary" ? (
+              <div>
                 {visible.map((i) => (
-                  <article key={i.id}>
-                    <div className="canvas">
-                      <Preview item={i} />
-                      <button
-                        className="launch icon"
-                        aria-label={"Open " + i.name}
-                        onClick={() => open(i)}
-                      >
-                        <ArrowUpRight />
-                      </button>
-                    </div>
-                    <div className="caption">
-                      <button className="title" onClick={() => open(i)}>
-                        <strong>{i.name}</strong>
-                        <TriggerLabel item={i} />
-                        {(list || q) && <p>{i.info}.</p>}
-                      </button>
-                      <Copy
-                        label="Copy AI prompt"
-                        quickFor={i.name}
-                        value={promptFor(i, initial(i))}
-                      />
-                      {bookmark(i.id)}
-                    </div>
-                  </article>
+                  <button className="term" key={i.id} onClick={() => open(i)}>
+                    <strong>{i.name}</strong>
+                    <small>
+                      {terms.includes(i.id)
+                        ? "Technical term"
+                        : "Descriptive name"}
+                    </small>
+                    <span>
+                      {i.info}. Also called {i.aliases}.
+                    </span>
+                  </button>
                 ))}
               </div>
-              {!visible.length && (
-                <div className="empty">
-                  {q
-                    ? "No matches. Try fewer words."
-                    : page === "Favorites"
-                      ? "Bookmark an effect to see it here."
-                      : page === "Collections"
-                        ? "Open an effect and choose Add to collection."
-                        : "No effects here yet."}
-                  <button onClick={() => navigate("Gallery")}>
-                    Browse gallery
-                  </button>
+            ) : (
+              <>
+                {page === "Collections" && (
+                  <div className="row">
+                    <button onClick={() => groupSet("")}>
+                      All collections
+                    </button>
+                    {Object.keys(collections).map((n) => (
+                      <button
+                        key={n}
+                        className={group === n ? "active" : ""}
+                        onClick={() => groupSet(n)}
+                      >
+                        {n}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                <div className="filters">
+                  <div className="row">
+                    {filters.map((n, j) => {
+                      const Icon = actions[j];
+                      return (
+                        <button
+                          key={n}
+                          aria-pressed={filter === n}
+                          aria-label={n}
+                          className={filter === n ? "chosen" : ""}
+                          onClick={() => choose(n)}
+                        >
+                          {j > 0 && <Icon />}
+                          {j === 0 ? "All effects" : n}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div className="presentation">
+                    <label className="sort">
+                      <ArrowDownWideNarrow />
+                      {sort}
+                      <ChevronDown />
+                      <select
+                        aria-label="Sort effects"
+                        value={sort}
+                        onChange={(e) => order(e.target.value)}
+                      >
+                        {["Featured", "A–Z", "Category"].map((s) => (
+                          <option key={s}>{s}</option>
+                        ))}
+                      </select>
+                    </label>
+                    <div className="views">
+                      <button
+                        aria-label="Grid view"
+                        className={!list ? "chosen" : ""}
+                        onClick={() => toggle(false)}
+                      >
+                        <Grid2X2 />
+                      </button>
+                      <button
+                        aria-label="List view"
+                        className={list ? "chosen" : ""}
+                        onClick={() => toggle(true)}
+                      >
+                        <List />
+                      </button>
+                    </div>
+                  </div>
                 </div>
-              )}
-            </>
-          )}
+                <div className={list ? "listing" : "grid"}>
+                  {visible.map((i) => (
+                    <article key={i.id}>
+                      <div className="canvas">
+                        <Preview item={i} />
+                        <button
+                          className="launch icon"
+                          aria-label={"Open " + i.name}
+                          onClick={() => open(i)}
+                        >
+                          <ArrowUpRight />
+                        </button>
+                      </div>
+                      <div className="caption">
+                        <button className="title" onClick={() => open(i)}>
+                          <strong>{i.name}</strong>
+                          <TriggerLabel item={i} />
+                          {(list || q) && <p>{i.info}.</p>}
+                        </button>
+                        <Copy
+                          label="Copy AI prompt"
+                          quickFor={i.name}
+                          value={promptFor(i, initial(i))}
+                        />
+                        {bookmark(i.id)}
+                      </div>
+                    </article>
+                  ))}
+                </div>
+                {!visible.length && (
+                  <div className="empty">
+                    {q
+                      ? "No matches. Try fewer words."
+                      : page === "Favorites"
+                        ? "Bookmark an effect to see it here."
+                        : page === "Collections"
+                          ? "Open an effect and choose Add to collection."
+                          : "No effects here yet."}
+                    <button onClick={() => navigate("Gallery")}>
+                      Browse gallery
+                    </button>
+                  </div>
+                )}
+              </>
+            )}
+          </ErrorBoundary>
         </section>
       </main>
       {detail && (
-        <Details
-          key={detail.id}
-          item={byId(detail.id)}
-          o={detail.o}
-          open={open}
-          close={() => {
-            select(undefined);
-            history.replaceState(null, "", location.pathname);
-          }}
-          star={bookmark(detail.id)}
-          groups={Object.keys(collections)}
-          add={(n) =>
-            collect({
-              ...collections,
-              [n]: [...new Set([...(collections[n] ?? []), detail.id])],
-            })
-          }
-        />
+        <Overlay key={detail.id} close={closeDetail}>
+          <ErrorBoundary onReset={closeDetail}>
+            <Details
+              item={byId(detail.id)}
+              o={detail.o}
+              open={open}
+              star={bookmark(detail.id)}
+              groups={Object.keys(collections)}
+              add={(n) =>
+                collect({
+                  ...collections,
+                  [n]: [...new Set([...(collections[n] ?? []), detail.id])],
+                })
+              }
+            />
+          </ErrorBoundary>
+        </Overlay>
       )}
       {help && (
         <Overlay close={() => show(false)}>
@@ -672,7 +683,6 @@ function Overlay({
 function Details({
   item,
   o: base,
-  close,
   open,
   star,
   groups,
@@ -680,7 +690,6 @@ function Details({
 }: {
   item: Item;
   o: Settings;
-  close: () => void;
   open: (i: Item) => void;
   star: React.ReactNode;
   groups: string[];
@@ -693,101 +702,99 @@ function Details({
     ),
     [added, mark] = useState(""),
     frame = useRef<HTMLDivElement>(null),
-    clock = useClock(o.duration);
+    clock = useClock(playtime(o));
   const prompt = promptFor(item, o);
   const url =
     location.href.split("#")[0] +
     "#" +
     encodeURIComponent(JSON.stringify({ id: item.id, o }));
   return (
-    <Overlay close={close}>
-      <div className="detail">
-        <div className="pad">
-          <div className="row">
-            <h2>{item.name}</h2>
-            {star}
-          </div>
-          <p>Also called {item.aliases}</p>
-          <div className="canvas big" ref={frame}>
-            <Preview item={item} options={o} time={clock.time} large />
-            <button
-              className="icon full"
-              aria-label="Fullscreen"
-              onClick={() =>
-                document.fullscreenElement
-                  ? document.exitFullscreen()
-                  : frame.current?.requestFullscreen()
-              }
-            >
-              <Maximize2 />
-            </button>
-          </div>
-          <Transport clock={clock} />
-          <p>
-            {item.trigger} · {item.info}. Use for {item.use.toLowerCase()}.
-          </p>
-          <div className="row prompt-actions">
-            <Copy label="Copy AI prompt" value={prompt} />
-
-            <Copy label="Share link" value={url} />
-          </div>
-          <details className="prompt-preview">
-            <summary>Preview AI prompt</summary>
-            <p>{prompt}</p>
-          </details>
-          <h3>Related effects</h3>
-          <div className="row">
-            {related(item).map((i) => (
-              <button key={i.id} onClick={() => open(i)}>
-                {i.name}
-              </button>
-            ))}
-          </div>
+    <div className="detail">
+      <div className="pad">
+        <div className="row">
+          <h2>{item.name}</h2>
+          {star}
         </div>
-        <div className="properties">
-          <h3>
-            <SlidersHorizontal />
-            Properties
-          </h3>
-          <Controls o={o} set={set} />
+        <p>Also called {item.aliases}</p>
+        <div className="canvas big" ref={frame}>
+          <Preview item={item} options={o} time={clock.time} large />
           <button
-            onClick={() => {
-              set(initial(item));
-              clock.reset();
-            }}
+            className="icon full"
+            aria-label="Fullscreen"
+            onClick={() =>
+              document.fullscreenElement
+                ? document.exitFullscreen()
+                : frame.current?.requestFullscreen()
+            }
           >
-            <RotateCcw />
-            Reset
+            <Maximize2 />
           </button>
-          <button
-            onClick={() => {
-              let n = window.prompt("Preset name")?.trim();
-              if (n) store({ ...presets, [n]: o });
-            }}
-          >
-            <Plus />
-            Save preset
-          </button>
-          {Object.entries(presets).map(([n, v]) => (
-            <button key={n} onClick={() => set(v)}>
-              {n}
+        </div>
+        <Transport clock={clock} />
+        <p>
+          {item.trigger} · {item.info}. Use for {item.use.toLowerCase()}.
+        </p>
+        <div className="row prompt-actions">
+          <Copy label="Copy AI prompt" value={prompt} />
+
+          <Copy label="Share link" value={url} />
+        </div>
+        <details className="prompt-preview">
+          <summary>Preview AI prompt</summary>
+          <p>{prompt}</p>
+        </details>
+        <h3>Related effects</h3>
+        <div className="row">
+          {related(item).map((i) => (
+            <button key={i.id} onClick={() => open(i)}>
+              {i.name}
             </button>
           ))}
-          <button
-            onClick={() => {
-              let n = window.prompt("Collection name", groups[0] ?? "")?.trim();
-              if (n) {
-                add(n);
-                mark(n);
-              }
-            }}
-          >
-            <Folder />
-            {added ? "Added to " + added : "Add to collection"}
-          </button>
         </div>
       </div>
-    </Overlay>
+      <div className="properties">
+        <h3>
+          <SlidersHorizontal />
+          Properties
+        </h3>
+        <Controls o={o} set={set} />
+        <button
+          onClick={() => {
+            set(initial(item));
+            clock.reset();
+          }}
+        >
+          <RotateCcw />
+          Reset
+        </button>
+        <button
+          onClick={() => {
+            let n = window.prompt("Preset name")?.trim();
+            if (n) store({ ...presets, [n]: o });
+          }}
+        >
+          <Plus />
+          Save preset
+        </button>
+        {Object.entries(presets).map(([n, v]) => (
+          <button key={n} onClick={() => set(v)}>
+            {n}
+          </button>
+        ))}
+        <button
+          onClick={() => {
+            let n = window.prompt("Collection name", groups[0] ?? "")?.trim();
+            if (n) {
+              add(n);
+              mark(n);
+            }
+          }}
+        >
+          <Folder />
+          {added ? "Added to " + added : "Add to collection"}
+        </button>
+      </div>
+    </div>
   );
 }
 function Quiz() {
@@ -846,4 +853,8 @@ function Quiz() {
     </div>
   );
 }
-createRoot(document.getElementById("root")!).render(<App />);
+createRoot(document.getElementById("root")!).render(
+  <ErrorBoundary>
+    <App />
+  </ErrorBoundary>,
+);

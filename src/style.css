@@ -672,6 +672,9 @@ label select {
   display: flex;
   margin: 20px auto;
 }
+.app.crashed {
+  padding: 22vh 20px 0;
+}
 @media (min-width: 1650px) {
   .grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
