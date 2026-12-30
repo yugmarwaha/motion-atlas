@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width" />
+  <title>Circular reveal</title>
+  <style>
+    :root {
+      --time: 480ms;
+      --ease: cubic-bezier(0.32, 0.72, 0, 1);
+    }
+    body {
+      margin: 0;
+      background: #1a1a1d;
+      color: #f4f1e8;
+      font:
+        600 16px/1.4 system-ui,
+        sans-serif;
+    }
+    [hidden] {
+      display: none !important;
+    }
+    .page {
+      min-height: 100vh;
+      display: grid;
+      place-content: center;
+      justify-items: center;
+      gap: 14px;
+    }
+    button {
+      padding: 10px 18px;
+      border: 0;
+      border-radius: 10px;
+      background: #ffffff24;
+      color: inherit;
+      font: inherit;
+      cursor: pointer;
+    }
+    .photo {
+      background: linear-gradient(#5d83bd, #f2b8a0 55%, #27375a 56%);
+    }
+
+    .page {
+      background: #f4f1e8;
+      color: #19191c;
+    }
+    .page + .page {
+      background: #1d1a2c;
+      color: #f4f1e8;
+    }
+    button {
+      background: #8884;
+    }
+    ::view-transition-old(root),
+    ::view-transition-new(root) {
+      animation: none;
+      mix-blend-mode: normal;
+    }
+    /* The night page is always the one that is clipped. */
+    [data-go="forward"]::view-transition-new(root) {
+      animation: open var(--time) var(--ease) both;
+    }
+    [data-go="back"]::view-transition-old(root) {
+      z-index: 1;
+      animation: shut var(--time) var(--ease) both;
+    }
+    /* The script sets the point and the distance to the farthest corner. */
+    @keyframes open {
+      from {
+        clip-path: circle(0 at var(--x) var(--y));
+      }
+      to {
+        clip-path: circle(var(--reach) at var(--x) var(--y));
+      }
+    }
+    @keyframes shut {
+      from {
+        clip-path: circle(var(--reach) at var(--x) var(--y));
+      }
+      to {
+        clip-path: circle(0 at var(--x) var(--y));
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      ::view-transition-group(*),
+      ::view-transition-old(*),
+      ::view-transition-new(*) {
+        animation: none !important;
+      }
+    }
+  </style>
+  <div class="page">
+    <h1>Good morning</h1>
+    <button>Switch to night</button>
+  </div>
+  <div class="page" hidden>
+    <h1>Good night</h1>
+    <button>Switch to day</button>
+  </div>
+  <script>
+    const [list, detail] = document.querySelectorAll(".page");
+    function show(next, event) {
+      const update = () => {
+        list.hidden = next !== list;
+        detail.hidden = next !== detail;
+        next.querySelector("button").focus({ preventScroll: true });
+      };
+      const root = document.documentElement;
+      root.dataset.go = next === detail ? "forward" : "back";
+      // A key press has no position, so it opens from the button.
+      const box = event.currentTarget.getBoundingClientRect(),
+        x = event.detail ? event.clientX : box.x + box.width / 2,
+        y = event.detail ? event.clientY : box.y + box.height / 2,
+        reach = Math.hypot(
+          Math.max(x, innerWidth - x),
+          Math.max(y, innerHeight - y),
+        );
+      root.style.setProperty("--x", x + "px");
+      root.style.setProperty("--y", y + "px");
+      root.style.setProperty("--reach", reach + "px");
+      // Without support the page simply changes.
+      if (!document.startViewTransition) return update();
+      // A newer transition may skip this one, which is fine.
+      document.startViewTransition(update).ready.catch(() => {});
+    }
+    list.querySelector("button").onclick = (event) => show(detail, event);
+    detail.querySelector("button").onclick = (event) => show(list, event);
+  </script>
+</html>

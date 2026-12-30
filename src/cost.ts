@@ -3,14 +3,14 @@ import type { Item } from "./catalog";
 // What each effect changes from frame to frame. tests/motion.mjs measures the
 // running effects and fails when a line here stops being true.
 const rows = `
-transform|books magnet direction curtain elastic perspective inertia momentum bounce overshoot anticipate follow squash gravity collision pendulum orbit flip stack reorder filter parallax linked snap horizontal velocity pin depth mask kinetic rotate split marquee layers cardflip book page shelf depthstack iso object fill icon loading send indicator radial crumb custom trail preview glass rgb glitch reflection dots toast error swipe pull sheet peel drag unlock mandala moire
-SVG geometry|spring mouse distort attract repel distortion particles shader cloth scatter tree gauge donut network liss spiral
-opacity, transform|stagger reveal letters ripple confetti like command drawer
+transform|ticker sortable books magnet direction curtain elastic perspective inertia momentum bounce overshoot anticipate follow squash gravity collision pendulum orbit flip stack reorder filter parallax linked snap horizontal velocity pin depth mask kinetic rotate split marquee layers cardflip book page shelf depthstack iso object fill icon loading send indicator radial crumb custom trail preview glass rgb glitch reflection dots toast error swipe pull sheet peel drag unlock mandala moire
+SVG geometry|shape spring mouse distort attract repel distortion particles shader cloth scatter tree gauge donut network liss spiral
+opacity, transform|insert tooltip context dialog label push through stagger reveal letters ripple confetti like command drawer
 background|glow border mesh skeleton steps sweep pie
 width|expand underline cards standard success nav
 height, transform, width|float shared morph tabs scale
 stroke-dashoffset|write check spinner ring line
-clip-path|spot liquid cursorMask blob
+clip-path|circle spot liquid cursorMask blob
 transform, width|rubber masonry progress burger
 transform, z-index|dock cover carousel
 height|dropdown equalizer bars
@@ -32,7 +32,9 @@ nothing|copy
 SVG geometry, transform|bell
 border-radius, transform, width|floating
 box-shadow|neumo
-clip-path, transform|slider
+clip-path, transform|slider hold
+box-shadow, opacity, transform|code
+background, filter, opacity|stream
 height, width|resize
 `;
 const animated: Record<string, string[]> = {};

@@ -21,11 +21,26 @@ export const easings = [
   "Custom",
 ];
 
+/** Effects whose timing is the point start from their own values. */
+const own: Record<string, Partial<Settings>> = {
+  tooltip: { duration: 150, delay: 400, exit: 90 },
+  context: { duration: 170, exit: 110 },
+  dialog: { duration: 240, exit: 160 },
+  label: { duration: 180 },
+  code: { duration: 1600, exit: 300 },
+  hold: { duration: 1400, exit: 260, easing: "Linear" },
+  push: { duration: 480, easing: "Custom", curve: [0.32, 0.72, 0, 1] },
+  circle: { duration: 640 },
+  through: { duration: 380 },
+  insert: { duration: 320, exit: 220 },
+  stream: { duration: 3600, exit: 500, easing: "Linear" },
+};
 export function initial(item: Item): Settings {
   return {
     ...defaults,
     duration:
       item.trigger === "Auto" ? 2200 : item.trigger === "Hover" ? 360 : 700,
+    ...own[item.id],
   };
 }
 export const isEffect = (id: unknown): id is string =>
@@ -87,7 +102,11 @@ export function toQuery(o: Settings, base: Settings) {
   const spring = ["stiffness", "damping", "mass"];
   const entries: Record<string, string> = {};
   if (o.easing !== base.easing) entries.easing = plain(o.easing);
-  if (o.easing === "Custom") entries.curve = o.curve.join(",");
+  if (
+    o.easing === "Custom" &&
+    (base.easing !== "Custom" || o.curve.join() !== base.curve.join())
+  )
+    entries.curve = o.curve.join(",");
   for (const key of numbers)
     if (
       o[key] !== base[key] &&

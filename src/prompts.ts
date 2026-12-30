@@ -113,6 +113,9 @@ const details: Record<string, (s: Scale) => string> = {
   standard: ({ to }) =>
     `Put two 113px-tall panels in a 204px-wide row with an 8px gap. Widen the first from 95px to ${to(95, 65)}px. Let the second fill what remains, so it shrinks from 101px to ${to(101, -65)}px through layout rather than its own animation.`,
 
+  insert: ({ px }) =>
+    `Stack three 190×34px rows 38px apart. Move the rows down by ${px(19)} to open a gap at the top, keeping the list centered. In that gap, scale a new light green row from 0.9 to 1, lower its start by 12px and fade it in only over the last 60% of the time. Play the same motion backward to remove it.`,
+
   // Scroll
   parallax: ({ px }) =>
     `Sample six mountain contours at offsets of ${[1, 2, 3, 4, 5, 6].map((i) => px(25.2 * i)).join(", ")}.`,
@@ -168,6 +171,11 @@ const details: Record<string, (s: Scale) => string> = {
   tracking: ({ px }) =>
     `Increase the letter spacing of a 30px bold capitalized word from 0 to ${px(21)}. Add the same amount of padding on the left to offset the space after the last letter and keep the word centered.`,
 
+  ticker: ({ range }) =>
+    `Set 7,391 in bold 52px tabular figures inside a 60px-tall window whose top and bottom edges fade out. Give every digit its own vertical strip and roll all of them upward from 2,048, by 15, 13, 15 and 13 places from left to right. Start the last digit first and each one to its left 10% of the duration later, so they all stop one after another.${range}`,
+  stream: ({ range }) =>
+    `Show Thinking… in 17px type with a light band crossing it for the first 32% of the time. Then fade it out and bring in a 12-word answer, one word after another, each from 0 opacity and a 4px blur to sharp. Reserve the full height of the answer from the start so nothing below it moves. Announce the finished answer once in a polite live region, not word by word.${range}`,
+
   // 3D & spatial
   layers: ({ px }) =>
     `Project three 99px rounded squares at 45° with vertical scale 0.55. Increase their vertical spacing from 26px by ${px(15)}.`,
@@ -222,6 +230,9 @@ const details: Record<string, (s: Scale) => string> = {
   send: ({ px, k }) =>
     `Launch a 44px light blue arrowhead ${px(158)} to the right and ${round(97 * k * k)}px up. Make the climb quadratic so the path starts flat and steepens, and tilt the nose from 8° to ${round(8 + 49 * k)}° upward along the way.`,
 
+  shape: ({ n }) =>
+    `Describe a 124px five-pointed star and a heart of about the same size with 120 points each, starting at the top center and running clockwise. Interpolate every point by ${n(100)}% of the way and write the result to the d attribute of one path. Fade the fill from amber to red at the same time and round the joins with a 7px stroke.`,
+
   // Navigation
   indicator: ({ px }) =>
     `Set three links in equal 72px columns with a 45×3px orange line 11px below them. Slide the line by ${px(144)} from the first link to the last at a constant width.`,
@@ -243,6 +254,30 @@ const details: Record<string, (s: Scale) => string> = {
     `Place a menu 5px below a 150×36px trigger. Grow its clipped height from 0 to ${px(98)} to uncover three 32px-tall choices from top to bottom. Do not scale the text.`,
   drawer: ({ range }) =>
     `Slide a full-height sheet, 97px wide, in from the left edge of a 190×114px screen. Fade a near-black overlay from 0 to 0.6 opacity over the content behind it during the same time.${range}`,
+
+  // Overlays
+  tooltip: ({ to, px }) =>
+    `Line up four 40px icon buttons at 48px intervals. Show a 30px-tall label with a small arrow 9px above the hovered or focused one, rising by ${px(7)} while it scales from ${to(0.9, 0)} to ${to(0.9, 0.1)} from its bottom edge and fades in. Wait before the first label only. While one is open, move to a neighbor's label at once with no delay and no animation, and close with a short fade. Connect each label with aria-describedby and close on Escape.`,
+  context: ({ to }) =>
+    `Open a 118×110px menu of four commands with one corner exactly on the pressed point. Scale it from 0.86 to ${to(0.86, 0.14)} out of that corner while it fades in. Open it upward or to the left when there is no room, with the origin moved to the corner that stays on the point. Support the arrow keys, Escape and a press outside.`,
+  dialog: ({ to, px }) =>
+    `Fade a near-black layer to ${to(0, 0.62)} opacity over the page. In front of it, scale a 212×116px dialog from 0.94 to ${to(0.94, 0.06)} while it rises by ${px(10)} and fades in. Leave faster than you enter. Use a native dialog element with showModal(), so focus stays inside, and return focus to the opener.`,
+
+  // Forms
+  label: ({ to, px }) =>
+    `Lay a 16px label over an empty 218×52px field. On focus, raise it by ${px(26)} onto the top border and scale it to ${to(1, -0.25)} from its left edge, with the field color behind it so it cuts the border. Crossfade the border from 1px gray to 2px violet and fade the example text in over the second half. Keep the label raised while the field has a value, and use a real label element.`,
+  code: ({ range }) =>
+    `Line up six 34×46px boxes with 8px gaps. Pop each digit in from 0.6 scale and 12px below while it fades in, one after another. Outline the box that comes next in violet, and all six in green once the last digit is in. Use one real input with autocomplete="one-time-code" behind the boxes, so pasting works.${range}`,
+  hold: ({ range }) =>
+    `Fill a 176×52px dark red pill with bright red from left to right while it is pressed, by clipping a second layer that has the same label in white. Shrink the pill by 4% while it is held. Replace the label with a check mark and Deleted only when the fill is complete, and drain it quickly on early release.${range}`,
+
+  // Page transitions
+  push: ({ range }) =>
+    `Slide the next 214×134px page in from the right edge over the current one, with a soft shadow on its left edge. Move the current page left by 60px at the same time and dim it to 0.45 black. Going back plays the exact reverse, so the direction always tells where you are.${range}`,
+  circle: ({ range }) =>
+    `Stack the next 240×144px page over the current one and clip it to a circle centered on the pressed point. Grow the radius from 0 to the distance of the farthest corner, so the page is covered exactly when the motion ends. Shrink it back into the same point.${range}`,
+  through: ({ range }) =>
+    `Fade the old 214×134px page out over the first 35% of the time. Only then fade the new one in while it scales from 0.92 to 1, so the two never overlap.${range}`,
 
   // Cursor
   custom: ({ n }) =>
@@ -323,6 +358,8 @@ const details: Record<string, (s: Scale) => string> = {
     `Stack a grayscale copy of a 202×124px landscape over the color version. Clip it to the left of a 2px divider with a 25px round handle, and map the pointer position across the full width to the divider position from edge to edge.${range}`,
   peel: ({ px }) =>
     `Clip a 118px round amber sticker. Move a folded flap, tilted by -45° with a light underside and a soft shadow, diagonally in from the bottom right by ${px(51)} on both axes, so the corner appears to roll back.`,
+  sortable: () =>
+    `Stack four 190×34px rows at 40px intervals. Let the first row follow the pointer exactly along the vertical axis, scaled up to 1.05 between slots and above the others. As it passes the middle of a neighbor, move that neighbor by one slot in the other direction. On release, drop the row into the nearest slot. Let the arrow keys move it one slot at a time and announce the new position.`,
   drag: ({ range }) =>
     `Carry a 62×64px tile 120px to the right into a 78px dashed slot. Lift it along a 25px arc and tilt it by up to 12° at the midpoint, then set it down level. Turn the slot outline green after 80% of the way.${range}`,
   unlock: ({ range }) =>
@@ -368,6 +405,8 @@ const triggers: Record<string, string> = {
   useScroll: "local scrolling, mapping 450px to progress",
   useSnap:
     "local scrolling, mapping 450px to progress and settling on the nearest third once scrolling pauses for 180ms",
+  useHold:
+    "press and hold with a pointer, Space or Enter, completing after the full duration and reversing on early release",
   useAuto:
     "automatic playback, alternating forward and backward with a 650ms hold",
   useDrag:
@@ -382,6 +421,8 @@ const triggers: Record<string, string> = {
     "pointer drag to the right with touch support, mapping 120px to progress and returning to the start on release",
   useAbsolute:
     "pointer drag with touch support, following the horizontal pointer position and staying where it is released",
+  useSlots:
+    "vertical pointer drag with touch support, mapping 120px to three slots and settling in the nearest one on release",
   useCoast: "pointer drag with touch support",
 };
 

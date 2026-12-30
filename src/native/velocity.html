@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width" />
+  <title>Scroll velocity skew</title>
+  <style>
+    @property --now {
+      syntax: "<number>";
+      inherits: true;
+      initial-value: 0;
+    }
+    @property --before {
+      syntax: "<number>";
+      inherits: true;
+      initial-value: 0;
+    }
+
+    body {
+      margin: 0;
+      background: #1a1a1d;
+      color: #f4f1e8;
+      font:
+        600 16px/1.4 system-ui,
+        sans-serif;
+    }
+
+    ul {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      text-align: center;
+      overflow: clip;
+      font:
+        italic 800 42px/1.5 system-ui,
+        sans-serif;
+    }
+    li:nth-child(even) {
+      color: #b9a2ff;
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      @supports (animation-timeline: scroll()) {
+        body {
+          animation: position 1ms linear both;
+          animation-timeline: scroll();
+        }
+        @keyframes position {
+          to {
+            --now: 1;
+          }
+        }
+        /* A second copy of the position arrives 180ms late. The gap between
+         the two is the speed, and it closes when scrolling stops. */
+        ul {
+          --before: var(--now);
+          transition: --before 180ms linear;
+        }
+        li {
+          --speed: calc(var(--now) - var(--before));
+          transform: skewX(clamp(-38deg, var(--speed) * 160deg, 38deg));
+        }
+      }
+    }
+  </style>
+  <ul>
+    <li>Velocity</li>
+    <li>Velocity</li>
+    <li>Velocity</li>
+    <li>Velocity</li>
+    <li>Velocity</li>
+    <li>Velocity</li>
+    <li>Velocity</li>
+    <li>Velocity</li>
+    <li>Velocity</li>
+    <li>Velocity</li>
+    <li>Velocity</li>
+    <li>Velocity</li>
+    <li>Velocity</li>
+    <li>Velocity</li>
+    <li>Velocity</li>
+    <li>Velocity</li>
+    <li>Velocity</li>
+    <li>Velocity</li>
+    <li>Velocity</li>
+    <li>Velocity</li>
+    <li>Velocity</li>
+    <li>Velocity</li>
+    <li>Velocity</li>
+    <li>Velocity</li>
+  </ul>
+</html>

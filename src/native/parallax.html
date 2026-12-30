@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width" />
+  <title>Parallax</title>
+  <style>
+    body {
+      margin: 0;
+      background: #1a1a1d;
+      color: #f4f1e8;
+      font:
+        600 16px/1.4 system-ui,
+        sans-serif;
+    }
+
+    /* The page is four screens tall. The stage stays while it scrolls past. */
+    main {
+      height: 400vh;
+    }
+    .stage {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      display: grid;
+      place-items: center;
+      overflow: clip;
+    }
+
+    .stage {
+      background: linear-gradient(#4c6fa8, #f2b8a0 70%);
+    }
+    .hill {
+      position: absolute;
+      inset: 40% 0 -160px;
+      background: var(--color);
+      clip-path: polygon(
+        0 30%,
+        18% 8%,
+        34% 26%,
+        52% 2%,
+        71% 24%,
+        86% 10%,
+        100% 28%,
+        100% 100%,
+        0 100%
+      );
+    }
+    .hill:nth-child(even) {
+      scale: -1 1;
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      @supports (animation-timeline: scroll()) {
+        .hill {
+          animation: rise 1ms linear both;
+          animation-timeline: scroll();
+        }
+        /* Nearer hills have a larger depth, so they travel farther. */
+        @keyframes rise {
+          to {
+            translate: 0 calc(var(--depth) * -25px);
+          }
+        }
+      }
+    }
+  </style>
+  <main>
+    <div class="stage">
+      <div class="hill" style="--depth: 1; --color: #c79aa0; top: 34%"></div>
+      <div class="hill" style="--depth: 2; --color: #9b7f98; top: 44%"></div>
+      <div class="hill" style="--depth: 3; --color: #6d6788; top: 54%"></div>
+      <div class="hill" style="--depth: 4; --color: #454f73; top: 64%"></div>
+      <div class="hill" style="--depth: 5; --color: #27375a; top: 75%"></div>
+      <div class="hill" style="--depth: 6; --color: #101d33; top: 88%"></div>
+    </div>
+  </main>
+</html>

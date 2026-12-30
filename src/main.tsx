@@ -21,6 +21,9 @@ import {
   Box,
   ToggleLeft,
   Navigation,
+  MessageSquare,
+  TextCursorInput,
+  GalleryHorizontalEnd,
   Pointer,
   Sparkles,
   Loader,
@@ -106,6 +109,9 @@ const icons = [
   Box,
   ToggleLeft,
   Navigation,
+  MessageSquare,
+  TextCursorInput,
+  GalleryHorizontalEnd,
   Pointer,
   Sparkles,
   Loader,
@@ -141,13 +147,19 @@ const featured = [
   "ripple",
   "cursorMask",
   "mesh",
+  "tooltip",
+  "hold",
+  "circle",
+  "stream",
+  "sortable",
+  "ticker",
 ];
 const ordered = [
   ...featured.map(byId),
   ...items.filter((i) => !featured.includes(i.id)),
 ];
 const terms =
-  "flip spring inertia momentum bounce gravity collision pendulum orbit parallax linked snap velocity pin progress variable cardflip perspective mouse object ripple toggle accordion tabs command drawer shader cloth particles mesh noise rgb glass neumo skeuo skeleton spinner liss moire".split(
+  "flip spring inertia momentum bounce gravity collision pendulum orbit parallax linked snap velocity pin progress variable cardflip perspective mouse object ripple toggle accordion tabs command drawer shader cloth particles mesh noise rgb glass neumo skeuo skeleton spinner liss moire tooltip context dialog".split(
     " ",
   );
 function TriggerLabel({ item }: { item: Item }) {

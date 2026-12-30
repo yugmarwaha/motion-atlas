@@ -29,6 +29,8 @@ export type Alternative = {
   mode: "fade" | "cut" | "highlight" | "flash" | "still";
   /** The frame to flash or to hold still. */
   at?: number;
+  /** Keep the full duration as a wait, when the time itself matters. */
+  wait?: boolean;
 };
 /**
  * "trigger" waits for the delay and leaves in the exit time. "direct" follows
@@ -108,18 +110,17 @@ export function useHover({
     },
   };
 }
-export function useClick({
-  play,
-  point,
-  live,
-  value,
-}: Playback): ReturnType<Trigger> {
+export function useClick(
+  { play, point, live, value }: Playback,
+  everywhere = false,
+): ReturnType<Trigger> {
   const next = React.useRef(1);
   return {
     "aria-pressed": value.current > 0.5,
     onClick: (e) => {
       if (!live) return;
-      if (e.detail) {
+      // Closing returns to the point it opened from.
+      if (e.detail && (everywhere || next.current)) {
         const b = e.currentTarget.getBoundingClientRect(),
           scale = Math.min(b.width / 320, b.height / 190) || 1;
         point(
@@ -134,15 +135,55 @@ export function useClick({
   };
 }
 export function usePulse({ seek, ...args }: Playback): ReturnType<Trigger> {
-  const events = useClick({
-    ...args,
-    seek,
-    play: () => {
-      seek(0);
-      args.play(1);
+  const events = useClick(
+    {
+      ...args,
+      seek,
+      play: () => {
+        seek(0);
+        args.play(1);
+      },
     },
-  });
+    true,
+  );
   return { ...events, "aria-pressed": undefined };
+}
+/** Runs only while pressed. Letting go early takes it back. */
+export function useHold({ play, live, value }: Playback): ReturnType<Trigger> {
+  const keyed = React.useRef(false);
+  const press = () => {
+    if (live) play(value.current === 1 ? 0 : 1);
+  };
+  const release = () => {
+    if (value.current < 1) play(0);
+  };
+  return {
+    onPointerDown: (e) => {
+      if (e.button) return;
+      e.currentTarget.setPointerCapture(e.pointerId);
+      press();
+    },
+    onPointerUp: release,
+    onPointerCancel: release,
+    onBlur: release,
+    // A long press on a touch screen would open the browser’s own menu.
+    onContextMenu: (e) => e.preventDefault(),
+    onKeyDown: (e) => {
+      if (e.key !== " " && e.key !== "Enter") return;
+      keyed.current = true;
+      if (!e.repeat) press();
+    },
+    onKeyUp: (e) => {
+      if (e.key !== " " && e.key !== "Enter") return;
+      release();
+      // The click that a key press causes has arrived by then.
+      setTimeout(() => (keyed.current = false));
+    },
+    onClick: (e) => {
+      // Assistive tools can click but not hold.
+      if (!e.detail && !keyed.current) press();
+    },
+  };
 }
 export function useAuto({
   play,
@@ -233,6 +274,12 @@ export function useDrag(
   mode = "snap",
 ): ReturnType<Trigger> {
   const start = React.useRef({ x: 0, y: 0, p: 0, time: 0, velocity: 0 });
+  // The slot that quick key presses count from while the row still moves.
+  const aim = React.useRef(0);
+  const settle = (to: number) => {
+    aim.current = to;
+    play(to, "direct");
+  };
   return {
     onPointerDown: (e) => {
       if (!live) return;
@@ -272,27 +319,40 @@ export function useDrag(
       if (!live) return;
       if (mode === "coast") {
         const d = start.current;
-        play(
+        settle(
           clamp(
             value.current +
               (reduced || e.timeStamp - d.time > 100 ? 0 : d.velocity * 180),
           ),
-          "direct",
         );
       } else if (mode !== "absolute")
-        play(mode === "return" ? 0 : Number(value.current > 0.5), "direct");
+        settle(
+          mode === "return"
+            ? 0
+            : mode === "slots"
+              ? Math.round(value.current * 3) / 3
+              : Number(value.current > 0.5),
+        );
     },
-    onPointerCancel: () => play(start.current.p, "direct"),
+    onPointerCancel: () => settle(start.current.p),
     onClick: (e) => {
-      if (live && !e.detail) play(value.current > 0.5 ? 0 : 1, "direct");
+      if (live && !e.detail) settle(value.current > 0.5 ? 0 : 1);
     },
     onKeyDown: (e) => {
       if (live && ["Home", "End"].includes(e.key)) {
         e.preventDefault();
         stop();
-        seek(e.key === "End" ? 1 : 0);
+        aim.current = e.key === "End" ? 1 : 0;
+        seek(aim.current);
       }
-      if (live && e.key.startsWith("Arrow")) {
+      if (live && mode === "slots" && /^Arrow(Up|Down)$/.test(e.key)) {
+        e.preventDefault();
+        settle(
+          clamp(
+            Math.round(aim.current * 3 + (e.key === "ArrowDown" ? 1 : -1)) / 3,
+          ),
+        );
+      } else if (live && e.key.startsWith("Arrow")) {
         stop();
         e.preventDefault();
         seek(
@@ -313,6 +373,9 @@ export function useUp(p: Playback) {
 }
 export function useDown(p: Playback) {
   return useDrag(p, "down", "return");
+}
+export function useSlots(p: Playback) {
+  return useDrag(p, "down", "slots");
 }
 export function useRubber(p: Playback) {
   return useDrag(p, "right", "return");
@@ -354,7 +417,7 @@ export function Surface({
   const visible = useInView(ref);
   const preference = !!useReducedMotion();
   const reduced = reducedMotion ?? preference;
-  const { mode: instead, at = 0.65 } = alternative;
+  const { mode: instead, at = 0.65, wait: timed = false } = alternative;
   const live = visible && !disabled && progress == null;
   const options = { ...settings, ...timing };
   const { easing, stiffness, damping, mass, delay = 0 } = options;
@@ -430,6 +493,12 @@ export function Surface({
             },
           });
         };
+        const pause =
+          to && !value.current && mode === "trigger"
+            ? delay + (timed ? duration : 0)
+            : 0;
+        if (instead === "fade" && pause)
+          return wait(pause, () => dissolve(Math.round(to)));
         if (instead !== "flash") return dissolve(Math.round(to));
         if (to) dissolve(at, () => wait(700, () => dissolve(0)));
         return;
@@ -514,6 +583,7 @@ export function Surface({
       reduced,
       instead,
       at,
+      timed,
       stop,
       seek,
     ],
@@ -545,12 +615,12 @@ export function Surface({
   const p = clamp(progress ?? frame.p),
     k = options.intensity / 100,
     resting = reduced && instead === "highlight",
-    // Only a cut still follows the pointer, and none reacts to its speed.
+    // An effect that only brightens ignores the pointer. None shows its speed.
     aim = !reduced
       ? pointer
-      : instead === "cut"
-        ? { ...pointer, speed: 0 }
-        : { ...pointer, x: 0, y: 0, speed: 0, trail: [] };
+      : resting
+        ? { ...pointer, x: 0, y: 0, speed: 0, trail: [] }
+        : { ...pointer, speed: 0 };
   const draw = (p: number) => {
     const t =
       progress == null &&

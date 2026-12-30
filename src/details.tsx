@@ -12,6 +12,7 @@ import { related, type Item } from "./catalog";
 import { costOf, meaning } from "./cost";
 import { reduced } from "./effects/reduced";
 import { clamp, playtime } from "./effects/timing";
+import { hasNative, Native } from "./native";
 import { promptFor } from "./prompts";
 import { syncPath } from "./router";
 import { effectPath, embedPath } from "./routes";
@@ -179,6 +180,7 @@ export function Details({
           <summary>Preview AI prompt</summary>
           <p>{prompt}</p>
         </details>
+        {hasNative(item.id) && <Native item={item} o={o} />}
         <div className="chips tags">
           {tagsFor(item).map((tag) => (
             <button

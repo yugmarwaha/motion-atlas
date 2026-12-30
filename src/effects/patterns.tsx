@@ -3562,3 +3562,615 @@ export function Moire({ v }: Frame) {
     </>
   );
 }
+export function Tooltip({ x, p, v }: Frame) {
+  const active = p ? Math.round(clamp(x / 48 + 1.5, 0, 3)) : 1;
+  const left = (active - 1.5) * 48;
+  return (
+    <>
+      {["B", "I", "↗", "✎"].map((icon, i) => (
+        <span
+          key={icon}
+          style={{
+            ...center,
+            ...soft,
+            width: 40,
+            height: 40,
+            borderRadius: 11,
+            background: p && i === active ? "#5a5a66" : "#35353c",
+            font: (i === 1 ? "italic " : "") + "700 17px Georgia,serif",
+            transform: offset((i - 1.5) * 48, 26),
+          }}
+        >
+          {icon}
+        </span>
+      ))}
+      <span
+        style={{
+          ...center,
+          height: 30,
+          padding: "0 11px",
+          borderRadius: 8,
+          background: pale,
+          color: ink,
+          fontSize: 13,
+          fontWeight: 600,
+          whiteSpace: "nowrap",
+          transformOrigin: "center bottom",
+          opacity: v,
+          transform:
+            offset(left, -18 + 7 * (1 - v)) + " scale(" + (0.9 + 0.1 * v) + ")",
+        }}
+      >
+        {["Bold", "Italic", "Add link", "Comment"][active]}
+        <span
+          style={{
+            position: "absolute",
+            bottom: -4,
+            width: 9,
+            height: 9,
+            borderRadius: 2,
+            background: pale,
+            transform: "rotate(45deg)",
+          }}
+        />
+      </span>
+      {p === 0 && <Cursor x={-10} y={42} />}
+    </>
+  );
+}
+export function Context({ x, y, v }: Frame) {
+  const up = y > 0;
+  const back = x > 26;
+  return (
+    <>
+      <span style={{ ...panel, width: 292, height: 164 }}>
+        <Lines />
+      </span>
+      <span
+        style={{
+          ...center,
+          ...soft,
+          alignContent: "center",
+          justifyItems: "start",
+          left: 160 + x - (back ? 118 : 0),
+          top: 95 + y - (up ? 110 : 0),
+          width: 118,
+          height: 110,
+          padding: "0 13px",
+          gap: 8,
+          borderRadius: 11,
+          background: "#f4f1e8",
+          color: ink,
+          fontSize: 13,
+          transformOrigin:
+            (back ? "right " : "left ") + (up ? "bottom" : "top"),
+          opacity: v,
+          transform: "scale(" + (0.86 + 0.14 * v) + ")",
+        }}
+      >
+        <span>Open</span>
+        <span>Duplicate</span>
+        <span>Rename</span>
+        <span style={{ color: "#d0342c" }}>Delete</span>
+      </span>
+    </>
+  );
+}
+export function Dialog({ v, children }: Frame) {
+  return (
+    <>
+      <span style={{ ...panel, width: 292, height: 164 }}>
+        <Lines />
+      </span>
+      <span
+        style={{
+          ...center,
+          inset: 0,
+          background: "#08080a",
+          opacity: 0.62 * v,
+        }}
+      />
+      <span
+        style={{
+          ...center,
+          ...soft,
+          alignContent: "center",
+          width: 212,
+          height: 116,
+          gap: 7,
+          borderRadius: 16,
+          background: "#f4f1e8",
+          color: ink,
+          opacity: v,
+          transform:
+            offset(0, 10 * (1 - v)) + " scale(" + (0.94 + 0.06 * v) + ")",
+        }}
+      >
+        <span style={{ fontWeight: 700 }}>{children ?? "Delete project?"}</span>
+        <span style={{ fontSize: 12, color: "#5d5b63" }}>
+          This cannot be undone.
+        </span>
+        <span style={{ ...horizontal, marginTop: 5, fontSize: 12 }}>
+          {["Cancel", "Delete"].map((label, i) => (
+            <span
+              key={label}
+              style={{
+                padding: "7px 14px",
+                borderRadius: 8,
+                background: i ? "#d0342c" : "#dedacd",
+                color: i ? "white" : ink,
+              }}
+            >
+              {label}
+            </span>
+          ))}
+        </span>
+      </span>
+    </>
+  );
+}
+export function Label({ v, children }: Frame) {
+  return (
+    <span
+      style={{
+        ...center,
+        justifyItems: "start",
+        width: 218,
+        height: 52,
+        borderRadius: 11,
+        background: "#1c1c20",
+      }}
+    >
+      {[0, 1].map((i) => (
+        <span
+          key={i}
+          style={{
+            position: "absolute",
+            inset: 0,
+            borderRadius: 11,
+            border: i ? "2px solid #ba9aff" : "1px solid #ffffff4d",
+            opacity: i ? v : 1,
+          }}
+        />
+      ))}
+      <span
+        style={{
+          position: "absolute",
+          left: 16,
+          fontSize: 15,
+          color: "#a9a9b2",
+          opacity: clamp(2 * v - 1),
+        }}
+      >
+        <span style={{ color: "#ba9aff", marginRight: 1 }}>|</span>
+        you@example.com
+      </span>
+      <span
+        style={{
+          position: "absolute",
+          left: 11,
+          padding: "0 5px",
+          fontSize: 16,
+          background: "#1c1c20",
+          transformOrigin: "left center",
+          transform: offset(0, -26 * v) + " scale(" + (1 - 0.25 * v) + ")",
+        }}
+      >
+        {children ?? "Email"}
+      </span>
+    </span>
+  );
+}
+export function Code({ v, stagger }: Frame) {
+  const items = Array.from("482915", (digit, i) => ({
+    digit,
+    n: clamp(cascade(v, i, 5, 4, 0.55, stagger)),
+  }));
+  const next = items.findIndex(({ n }) => n < 1);
+  return (
+    <span style={horizontal}>
+      {items.map(({ digit, n }, i) => (
+        <span
+          key={i}
+          style={{
+            ...center,
+            position: "relative",
+            width: 34,
+            height: 46,
+            borderRadius: 9,
+            background: "#26262b",
+            boxShadow:
+              "inset 0 0 0 " +
+              (next < 0
+                ? "2px #a4f9bd"
+                : i === next && v > 0
+                  ? "2px #ba9aff"
+                  : "1px #ffffff40"),
+            fontSize: 22,
+            fontWeight: 650,
+          }}
+        >
+          <span
+            style={{
+              opacity: n,
+              transform:
+                offset(0, 12 * (1 - n)) + " scale(" + (0.6 + 0.4 * n) + ")",
+            }}
+          >
+            {digit}
+          </span>
+        </span>
+      ))}
+    </span>
+  );
+}
+export function Hold({ v, p, children }: Frame) {
+  const done = p === 1;
+  return (
+    <span
+      style={{
+        ...pill,
+        position: "relative",
+        width: 176,
+        height: 52,
+        overflow: "hidden",
+        background: "#3a2224",
+        color: "#ffb3ab",
+        transform: "scale(" + (done ? 1 : 1 - 0.04 * clamp(8 * v)) + ")",
+      }}
+    >
+      {children ?? "Hold to delete"}
+      <span
+        style={{
+          ...center,
+          inset: 0,
+          background: "#e5483d",
+          color: "white",
+          clipPath: "inset(0 " + 100 * (1 - clamp(v)) + "% 0 0)",
+        }}
+      >
+        {done ? "✓  Deleted" : (children ?? "Hold to delete")}
+      </span>
+    </span>
+  );
+}
+export function Push({ v }: Frame) {
+  return (
+    <span style={{ ...panel, width: 214, height: 134, overflow: "hidden" }}>
+      <span
+        style={{
+          ...center,
+          inset: 0,
+          gap: 8,
+          alignContent: "center",
+          background: "#2a2a30",
+          transform: offset(-60 * v),
+        }}
+      >
+        {[0, 1, 2].map((i) => (
+          <span
+            key={i}
+            style={{
+              ...horizontal,
+              justifyContent: "space-between",
+              width: 178,
+              height: 30,
+              padding: "0 11px",
+              borderRadius: 8,
+              background: "#ffffff12",
+              fontSize: 12,
+            }}
+          >
+            {["Coast", "Valley", "Summit"][i]}
+            <span>›</span>
+          </span>
+        ))}
+      </span>
+      <span
+        style={{ ...center, inset: 0, background: "#000", opacity: 0.45 * v }}
+      />
+      <span
+        style={{
+          ...center,
+          inset: 0,
+          overflow: "hidden",
+          boxShadow: "-8px 0 24px #0008",
+          transform: offset(214 * (1 - v)),
+        }}
+      >
+        <Landscape />
+        <span style={{ position: "absolute", left: 12, top: 10, fontSize: 12 }}>
+          ‹ Coast
+        </span>
+      </span>
+    </span>
+  );
+}
+export function Circle({ x, y, v }: Frame) {
+  const cx = clamp(x, -120, 120),
+    cy = clamp(y, -72, 72);
+  return (
+    <span style={{ ...panel, width: 240, height: 144, overflow: "hidden" }}>
+      {["#f4f1e8", "#1d1a2c"].map((background, i) => (
+        <span
+          key={background}
+          style={{
+            ...center,
+            inset: 0,
+            gap: 9,
+            alignContent: "center",
+            background,
+            color: i ? pale : ink,
+            clipPath: i
+              ? "circle(" +
+                v * Math.hypot(120 + Math.abs(cx), 72 + Math.abs(cy)) +
+                "px at " +
+                (120 + cx) +
+                "px " +
+                (72 + cy) +
+                "px)"
+              : "none",
+          }}
+        >
+          <span style={{ fontSize: 34, lineHeight: 1 }}>{i ? "☾" : "☀"}</span>
+          <span style={{ fontWeight: 700 }}>
+            {i ? "Good night" : "Good morning"}
+          </span>
+          <Lines color={i ? "#ffffff38" : "#0000002b"} />
+        </span>
+      ))}
+    </span>
+  );
+}
+export function Through({ v }: Frame) {
+  const leave = clamp(v / 0.35),
+    enter = clamp((v - 0.35) / 0.65);
+  return (
+    <span style={{ ...panel, width: 214, height: 134, overflow: "hidden" }}>
+      <span style={{ ...center, inset: 0, opacity: 1 - leave }}>
+        <Lines />
+      </span>
+      <span
+        style={{
+          ...center,
+          inset: 14,
+          borderRadius: 9,
+          overflow: "hidden",
+          opacity: enter,
+          transform: "scale(" + (0.92 + 0.08 * enter) + ")",
+        }}
+      >
+        <Landscape />
+      </span>
+    </span>
+  );
+}
+export function Ticker({ v, stagger }: Frame) {
+  return (
+    <span
+      style={{
+        ...heading,
+        ...horizontal,
+        gap: 0,
+        height: 60,
+        fontSize: 52,
+        lineHeight: "60px",
+        letterSpacing: "-.03em",
+        fontVariantNumeric: "tabular-nums",
+        overflow: "hidden",
+        maskImage: "linear-gradient(transparent,#000 22%,#000 78%,transparent)",
+      }}
+    >
+      {[
+        [2, 17],
+        [0, 13],
+        [4, 19],
+        [8, 21],
+      ].map(([from, to], i) => (
+        <React.Fragment key={i}>
+          {i === 1 && <span>,</span>}
+          <span
+            style={{
+              display: "block",
+              height: 60,
+              transform: offset(
+                0,
+                -60 *
+                  (from +
+                    (to - from) *
+                      clamp(cascade(v, 3 - i, 3, 1.45, 0.15, stagger))),
+              ),
+            }}
+          >
+            {sequence(23).map((n) => (
+              <span key={n} style={{ display: "block" }}>
+                {n % 10}
+              </span>
+            ))}
+          </span>
+        </React.Fragment>
+      ))}
+    </span>
+  );
+}
+export function Sortable({ t }: Frame) {
+  const place = 3 * t,
+    lift = 2 * Math.abs(place - Math.round(place));
+  return (
+    <>
+      {["Strategy", "Research", "Design", "Launch"].map((word, i) => {
+        const passed = clamp(3 * (place - i) + 2);
+        return (
+          <span
+            key={word}
+            style={{
+              ...pill,
+              position: "absolute",
+              justifyContent: "flex-start",
+              width: 190,
+              height: 34,
+              padding: "0 13px",
+              borderRadius: 9,
+              fontSize: 13,
+              background: i ? "#393940" : palette[0],
+              color: i ? pale : ink,
+              zIndex: i ? 0 : 1,
+              transform: i
+                ? offset(
+                    0,
+                    40 * i - 60 - 40 * passed * passed * (3 - 2 * passed),
+                  )
+                : offset(0, 120 * t - 60) + " scale(" + (1 + 0.05 * lift) + ")",
+            }}
+          >
+            ⠿　{word}
+          </span>
+        );
+      })}
+    </>
+  );
+}
+export function Insert({ v }: Frame) {
+  return (
+    <>
+      {["New task", "Write brief", "Review copy", "Ship it"].map((word, i) => (
+        <span
+          key={word}
+          style={{
+            ...pill,
+            position: "absolute",
+            justifyContent: "flex-start",
+            width: 190,
+            height: 34,
+            padding: "0 13px",
+            borderRadius: 9,
+            fontSize: 13,
+            background: i ? "#393940" : palette[4],
+            color: i ? pale : ink,
+            opacity: i ? 1 : clamp(1.6 * v - 0.6),
+            transform: i
+              ? offset(0, 38 * (i - 2) + 19 * v)
+              : offset(0, -57 + 12 * (1 - v)) +
+                " scale(" +
+                (0.9 + 0.1 * v) +
+                ")",
+          }}
+        >
+          {i ? "○" : "＋"}　{word}
+        </span>
+      ))}
+    </>
+  );
+}
+export function Stream({ v, stagger }: Frame) {
+  const words =
+    "Good motion explains what changed, where it went and what comes next.".split(
+      " ",
+    );
+  const answer = clamp((v - 0.32) / 0.66);
+  return (
+    <span
+      style={{
+        position: "relative",
+        width: 236,
+        height: 96,
+        textAlign: "left",
+      }}
+    >
+      <span
+        style={{
+          position: "absolute",
+          left: 0,
+          top: 0,
+          fontSize: 17,
+          fontWeight: 600,
+          color: "transparent",
+          backgroundImage:
+            "linear-gradient(100deg,#7b7b86 35%,#fff 50%,#7b7b86 65%)",
+          backgroundSize: "250% 100%",
+          backgroundPosition: 100 - 100 * clamp(v / 0.32) + "% 0",
+          backgroundClip: "text",
+          WebkitBackgroundClip: "text",
+          opacity: 1 - clamp((v - 0.28) / 0.06),
+        }}
+      >
+        Thinking…
+      </span>
+      <span style={{ display: "block", fontSize: 17, lineHeight: 1.45 }}>
+        {words.map((word, i) => {
+          const n = clamp(
+            cascade(
+              answer,
+              i,
+              words.length - 1,
+              5,
+              4 / (words.length - 1),
+              stagger,
+            ),
+          );
+          return (
+            <span
+              key={i}
+              style={{
+                display: "inline-block",
+                marginRight: 5,
+                opacity: n,
+                filter: "blur(" + 4 * (1 - n) + "px)",
+              }}
+            >
+              {word}
+            </span>
+          );
+        })}
+      </span>
+    </span>
+  );
+}
+export const star = sequence(120).map((i) => {
+  const corner = (k: number) => {
+    const r = k % 2 ? 27 : 62,
+      a = (k * tau) / 10;
+    return [r * Math.sin(a), -r * Math.cos(a)];
+  };
+  const from = corner(Math.floor(i / 12)),
+    to = corner(Math.floor(i / 12) + 1);
+  return from.map((n, j) => n + ((to[j] - n) * (i % 12)) / 12);
+});
+export const heart = sequence(120).map((i) => {
+  const a = (i * tau) / 120;
+  return [
+    59 * Math.sin(a) ** 3,
+    -3.7 *
+      (13 * Math.cos(a) -
+        5 * Math.cos(2 * a) -
+        2 * Math.cos(3 * a) -
+        Math.cos(4 * a)),
+  ];
+});
+export function Shape({ v }: Frame) {
+  return (
+    <svg width="150" height="150" viewBox="-75 -75 150 150">
+      {[palette[5], "#ff4e64"].map((fill, i) => (
+        <path
+          key={fill}
+          fill={fill}
+          stroke={fill}
+          strokeWidth="7"
+          strokeLinejoin="round"
+          opacity={i ? clamp(v) : 1}
+          d={
+            "M" +
+            star
+              .map((from, n) =>
+                from
+                  .map((a, j) => (a + (heart[n][j] - a) * v).toFixed(2))
+                  .join(" "),
+              )
+              .join("L") +
+            "Z"
+          }
+        />
+      ))}
+    </svg>
+  );
+}

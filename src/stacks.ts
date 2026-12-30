@@ -15,7 +15,7 @@ export const stacks = [
 ] as const;
 export type Stack = (typeof stacks)[number];
 
-type Kind = "hover" | "click" | "pulse" | "scroll" | "auto" | "drag";
+type Kind = "hover" | "click" | "hold" | "pulse" | "scroll" | "auto" | "drag";
 const kinds: Record<string, Kind> = {
   useHover: "hover",
   useClick: "click",
@@ -23,6 +23,7 @@ const kinds: Record<string, Kind> = {
   useScroll: "scroll",
   useSnap: "scroll",
   useAuto: "auto",
+  useHold: "hold",
 };
 
 const briefs: Record<
@@ -40,6 +41,7 @@ const briefs: Record<
       "Read progress with useScroll on the local scroller and derive every style with useTransform.",
     auto: 'Loop it with repeat: Infinity, repeatType: "reverse" and repeatDelay: 0.65, and pause it offscreen with useInView.',
     drag: "Write the pan offset to a motion value, derive the styles with useTransform and animate that value on release.",
+    hold: "Animate one motion value up while the pointer or key is down and back on early release. Offer a plain confirm button to people who cannot hold.",
     motion: "Read useReducedMotion for the reduced version.",
   },
   CSS: {
@@ -55,6 +57,7 @@ const briefs: Record<
       "Drive @keyframes with animation-timeline: scroll() inside @supports, and leave the content readable without it.",
     auto: "Use @keyframes with animation-direction: alternate and put the 650ms hold in the first and last keyframe percentages.",
     drag: "Write drag progress to one registered custom property from a small pointer handler and derive every style with calc().",
+    hold: "Set a data-holding attribute while the pointer, Space or Enter is down. Give that state a long transition and the resting state a short one. On transitionend, confirm only if data-holding is still set, because the way back after an early release ends with the same event. Offer a plain confirm button to people who cannot hold.",
     motion:
       "Put the reduced version in @media (prefers-reduced-motion: reduce).",
   },
@@ -68,6 +71,7 @@ const briefs: Record<
     scroll: "Drive one timeline with ScrollTrigger and scrub: true.",
     auto: "Set repeat: -1, yoyo: true and repeatDelay: 0.65, and pause the timeline offscreen.",
     drag: "Use Draggable to set the progress of one paused timeline, then tween that progress on release.",
+    hold: "Play one paused timeline while the pointer or key is down and call reverse() with a higher timeScale on early release. Offer a plain confirm button to people who cannot hold.",
     motion: "Wrap both versions in gsap.matchMedia() and revert it on cleanup.",
   },
   Tailwind: {
@@ -83,6 +87,7 @@ const briefs: Record<
       "Use an arbitrary [animation-timeline:scroll()] utility behind a supports-[animation-timeline:scroll()] variant.",
     auto: "Use an animate-* utility with an alternate direction and put the 650ms hold in the first and last keyframe percentages.",
     drag: "Set one CSS variable from a small pointer handler and read it in arbitrary calc() values.",
+    hold: "Set a data-holding attribute while the pointer, Space or Enter is down. Give the data-holding: variant a long duration and the resting state a short one. On transitionend, confirm only if data-holding is still set, because the way back after an early release ends with the same event. Offer a plain confirm button to people who cannot hold.",
     motion: "Use the motion-reduce: variant for the reduced version.",
   },
   Vue: {
@@ -96,6 +101,7 @@ const briefs: Record<
       "Read progress with useScroll on the local scroller and derive every style with useTransform.",
     auto: 'Loop it with repeat: Infinity, repeatType: "reverse" and repeatDelay: 0.65, and pause it offscreen with useInView.',
     drag: "Write the pan offset to a motion value, derive the styles with useTransform and animate that value on release.",
+    hold: "Animate one motion value up while the pointer or key is down and back on early release. Offer a plain confirm button to people who cannot hold.",
     motion: "Read useReducedMotion for the reduced version.",
   },
 };

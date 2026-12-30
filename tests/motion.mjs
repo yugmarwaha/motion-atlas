@@ -58,7 +58,7 @@ export async function motion(browser, origin) {
     return { calm: Object.keys(reduced).length, wrong };
   });
   assert.deepEqual(wrong, []);
-  assert.equal(calm, 152);
+  assert.equal(calm, 166);
 
   // Stagger moves the starts, never the end, and only where it is offered.
   const spread = await page.evaluate(async () => {
