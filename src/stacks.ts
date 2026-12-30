@@ -57,7 +57,7 @@ const briefs: Record<
       "Drive @keyframes with animation-timeline: scroll() inside @supports, and leave the content readable without it.",
     auto: "Use @keyframes with animation-direction: alternate and put the 650ms hold in the first and last keyframe percentages.",
     drag: "Write drag progress to one registered custom property from a small pointer handler and derive every style with calc().",
-    hold: "Give the :active state a long transition and the resting state a short one, and confirm on transitionend. Offer a plain confirm button to people who cannot hold.",
+    hold: "Set a data-holding attribute while the pointer, Space or Enter is down. Give that state a long transition and the resting state a short one. On transitionend, confirm only if data-holding is still set, because the way back after an early release ends with the same event. Offer a plain confirm button to people who cannot hold.",
     motion:
       "Put the reduced version in @media (prefers-reduced-motion: reduce).",
   },
@@ -87,7 +87,7 @@ const briefs: Record<
       "Use an arbitrary [animation-timeline:scroll()] utility behind a supports-[animation-timeline:scroll()] variant.",
     auto: "Use an animate-* utility with an alternate direction and put the 650ms hold in the first and last keyframe percentages.",
     drag: "Set one CSS variable from a small pointer handler and read it in arbitrary calc() values.",
-    hold: "Give the active: variant a long duration and the resting state a short one, and confirm on transitionend. Offer a plain confirm button to people who cannot hold.",
+    hold: "Set a data-holding attribute while the pointer, Space or Enter is down. Give the data-holding: variant a long duration and the resting state a short one. On transitionend, confirm only if data-holding is still set, because the way back after an early release ends with the same event. Offer a plain confirm button to people who cannot hold.",
     motion: "Use the motion-reduce: variant for the reduced version.",
   },
   Vue: {

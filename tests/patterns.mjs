@@ -102,6 +102,17 @@ export async function patterns(browser, origin) {
   await page.waitForTimeout(200);
   assert.deepEqual((await circle()).slice(1), [cx, cy]);
 
+  // The way back also ends with transitionend, so that alone cannot confirm.
+  const holds = await page.evaluate(async () => {
+    const { items } = await import("/src/catalog.ts");
+    const { promptFor } = await import("/src/prompts.ts");
+    const { initial } = await import("/src/settings.ts");
+    const item = items.find((i) => i.id === "hold");
+    return ["CSS", "Tailwind"].map((s) => promptFor(item, initial(item), s));
+  });
+  for (const prompt of holds)
+    assert.match(prompt, /confirm only if data-holding is still set/);
+
   // Letting go early takes it back. Only a full hold completes.
   at = await open("hold-to-confirm");
   const done = () => art.getByText("Deleted").count();
