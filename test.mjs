@@ -167,6 +167,23 @@ await button("Change theme").click();
 await nav("Gallery");
 for (const name of ["Click", "Scroll", "Drag", "Hover", "All"])
   await button(name).click();
+await page.locator("h1").click();
+for (const modifier of ["Control", "Meta", "Alt", "Shift"]) {
+  await page.evaluate(
+    (key) =>
+      document.body.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "r", [key]: true, bubbles: true }),
+      ),
+    { Control: "ctrlKey", Meta: "metaKey", Alt: "altKey", Shift: "shiftKey" }[
+      modifier
+    ],
+  );
+  await page.waitForTimeout(60);
+  assert.equal(await modal.count(), 0, modifier + "+R opened an effect");
+}
+await page.keyboard.press("r");
+await modal.waitFor();
+await page.keyboard.press("Escape");
 const layer = page.locator("article .pattern").nth(3);
 await layer.focus();
 const prior = await snapshot(layer);

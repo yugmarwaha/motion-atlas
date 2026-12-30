@@ -308,7 +308,11 @@ function App() {
         navigate("Gallery");
         setTimeout(() => search.current?.focus(), 40);
       } else if (e.key === "?") show(true);
-      else if (e.key === "r") random();
+      else if (
+        e.key === "r" &&
+        !(e.ctrlKey || e.metaKey || e.altKey || e.shiftKey)
+      )
+        random();
       else if (e.key === "[") collapse(!closed);
     }
     window.addEventListener("keydown", keys);
