@@ -30,7 +30,7 @@ export async function verify(page, browser) {
       };
     });
   });
-  assert.equal(records.length, 152);
+  assert.equal(records.length, 166);
   let imports = "";
   for (const [index, r] of records.entries()) {
     assert.doesNotMatch(r.code, /canvas|getContext|\.\.\/|\.\//i);
@@ -88,7 +88,7 @@ export async function verify(page, browser) {
     "const components=[" +
     records.map((_, i) => "Demo" + i).join(",") +
     "]\n" +
-    "const paint=(Demo,id,settings,progress,live)=><Demo progress={live?undefined:progress} timing={live?{duration:320}:undefined}/>\n" +
+    "const paint=(Demo,id,settings,progress,live)=><Demo progress={live?undefined:progress} timing={live?{duration:320,delay:0}:undefined}/>\n" +
     fixture;
   writeFileSync(root + "/fixture.jsx", exportApp);
   try {
@@ -103,7 +103,7 @@ export async function verify(page, browser) {
     );
     throw Error("Export type checking failed");
   }
-  console.log("152 standalone TSX files type-checked");
+  console.log("166 standalone TSX files type-checked");
   await build({
     configFile: false,
     root,

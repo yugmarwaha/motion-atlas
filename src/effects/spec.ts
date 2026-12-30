@@ -18,6 +18,8 @@ const triggers: Record<string, string> = {
   sheet: "Up",
   slider: "Absolute",
   snap: "Snap",
+  sortable: "Slots",
+  hold: "Hold",
 };
 for (const id of ["confetti", "ripple", "send", "bell", "border", "loading"])
   triggers[id] = "Pulse";
@@ -43,6 +45,9 @@ const staggered = [
   "letters",
   "words",
   "heat",
+  "code",
+  "ticker",
+  "stream",
 ];
 export function spec(i: Item) {
   const design = names[i.id] ?? i.id[0].toUpperCase() + i.id.slice(1);
@@ -68,7 +73,7 @@ export function timingControls(item: Item) {
   const { interaction } = spec(item);
   const triggered = ["useHover", "useClick", "useAuto"].includes(interaction);
   return {
-    exit: triggered,
+    exit: triggered || interaction === "useHold",
     delay: triggered || interaction === "usePulse",
     stagger: staggered.includes(item.id),
   };

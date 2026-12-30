@@ -17,6 +17,14 @@ const moments: Record<string, number> = {
   view: 1,
   write: 1,
   pull: 0.85,
+  tooltip: 1,
+  context: 1,
+  dialog: 1,
+  label: 1,
+  insert: 1,
+  ticker: 0.72,
+  stream: 0.8,
+  shape: 0.3,
 };
 
 function Card() {

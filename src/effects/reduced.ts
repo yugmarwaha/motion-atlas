@@ -3,6 +3,7 @@ import type { Alternative } from "./runtime";
 // What each effect does instead when someone asks for less motion, as
 // id | mode | instruction. The mode is what Surface really plays:
 //   fade       dissolves between the resting and the finished state
+//   fade@wait  keeps the full duration as a wait, then dissolves
 //   cut        goes to the finished state at once, or follows the input exactly
 //   highlight  stays at rest and only brightens
 //   flash@n    dissolves to the frame at progress n and back
@@ -47,6 +48,7 @@ view|fade|Keep the crossfade, which moves nothing, and shorten it
 container|fade|Dissolve from the button to the dialog
 filter|fade|Dissolve to the filtered grid without shrinking or sliding tiles
 standard|fade|Dissolve to the new widths
+insert|fade|Fade the new row in after the others jump to their new places
 parallax|still@0|Lock every layer together so the landscape scrolls as one flat image
 reveal|fade|Fade all the tiles in together, already in place, at the halfway point
 linked|still@0|Keep the tile upright while the page scrolls
@@ -72,6 +74,8 @@ liquid|still@0.65|Hold the water at one level
 write|still@1|Show the finished signature
 marquee|still@0|Stop the row so it can be read
 count|still@1|Show the final number at once
+ticker|still@1|Show the new number at once
+stream|still@1|Show the whole answer at once, or whole paragraphs as they arrive
 tracking|still@1|Set the final letter spacing at once
 layers|fade|Dissolve from the stacked to the separated layers
 cardflip|fade|Dissolve from the front to the back without turning the card
@@ -98,6 +102,16 @@ confetti|flash@0.4|Fade a still burst in and out
 like|fade|Dissolve from the cream to the red heart, without the pop or the sparks
 bell|fade|Keep the bell still and fade the unread dot in
 send|fade|Dissolve the arrowhead from its start to its end point
+shape|fade|Dissolve from the star to the heart
+tooltip|fade|Keep the delay and fade the label in without moving or scaling it
+context|fade|Fade the menu in at its full size
+dialog|fade|Fade the dialog and the dimmed page in, without scaling
+label|fade|Dissolve the label to its raised position
+code|fade|Show the digits and the finished state together
+hold|fade@wait|Keep the full hold time but leave the button unfilled, then dissolve to the finished state
+push|fade|Dissolve from one page to the next without sliding
+circle|fade|Dissolve from one page to the next without the growing circle
+through|fade|Dissolve from one page to the next without scaling
 indicator|cut|Move the line to the new link at once
 tabs|fade|Dissolve the pill and the panel to the new tab
 burger|fade|Dissolve from the bars to the cross
@@ -144,6 +158,7 @@ pull|cut|Let the card follow the finger and return at once on release
 sheet|cut|Let the sheet follow the finger, then go to its resting place at once
 slider|cut|Keep it as it is, since the divider only moves with the pointer
 peel|cut|Let the flap follow the finger, then go to its resting place at once
+sortable|cut|Let the row follow the pointer and drop into the nearest slot at once
 drag|cut|Let the tile follow the pointer without lifting or tilting on release
 unlock|cut|Let the thumb follow the finger, then go to its resting place at once
 resize|cut|Resize exactly with the pointer, then go to the resting size at once
@@ -169,7 +184,10 @@ export const reduced: Record<string, Reduced> = Object.fromEntries(
     .map((row) => {
       const [id, setting, text] = row.split("|");
       const [mode, at] = setting.split("@");
-      const alternative = { mode, ...(at && { at: Number(at) }) };
+      const alternative = {
+        mode,
+        ...(at === "wait" ? { wait: true } : at && { at: Number(at) }),
+      };
       return [id, { alternative: alternative as Alternative, text }];
     }),
 );

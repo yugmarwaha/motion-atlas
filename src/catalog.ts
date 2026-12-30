@@ -41,6 +41,7 @@ view|View transition|crossfade|Fade between complete screens|Route changes
 container|Container transform|FAB morph|Grow a circular action into a dialog from its corner|Compose windows
 filter|Animated filtering|filter grid|Shrink unmatched items and close gaps between survivors|Product filters
 standard|Standard layout transition|width tween|Animate column width and let following boxes reflow|Split panes
+insert|List item add and remove|enter and exit, list presence|Open a gap for a new row while it fades in, and close it again on removal|To-do lists and carts
 #Scroll
 parallax|Parallax|layer drift|Move foreground ridges faster than distant peaks|Landscape headers
 reveal|Scroll-triggered reveal|intersection reveal|Fade tiles upward as they cross a viewport threshold|Long feeds
@@ -68,6 +69,8 @@ liquid|Liquid text|wave fill|Fill outlined type with a rising wave|Loading title
 write|Handwriting animation|stroke reveal|Draw connected cursive strokes along their path|Signatures
 marquee|Marquee|running text|Loop a horizontal line without a visible seam|News tickers
 count|Count up|number tween|Interpolate a formatted value toward a total|Metrics
+ticker|Number ticker|rolling digits, odometer, slot counter|Roll each digit column up to its new value|Prices and live counters
+stream|Streaming text|AI response, shimmer text, LLM output|Shimmer a waiting line, then fade each word into focus as it arrives|AI assistants
 tracking|Tracking animation|letter spacing|Spread characters outward from the center|Wordmarks
 #3D & spatial
 layers|Exploded view|depth separation|Separate translucent planes along their shared vertical axis|Layer inspectors
@@ -96,6 +99,7 @@ confetti|Confetti burst|celebration|Scatter colored pieces along ballistic arcs|
 like|Like burst|favorite heart|Pop a heart and radiate short sparks|Social reactions
 bell|Notification shake|ring|Swing a bell and reveal an unread dot|Alerts
 send|Send animation|paper plane|Launch a paper plane along a rising path|Chat
+shape|SVG path morph|shape tween, morphing icon|Blend every point of a star outline into a heart outline|Icon states and logos
 #Navigation
 indicator|Sliding active indicator|nav underline|Move a short line under the active destination|Navigation bars
 tabs|Animated tabs|segmented control|Slide a selected pill and replace panel content|Tabbed settings
@@ -107,6 +111,18 @@ floating|Floating navigation|detached toolbar|Lift and inset a bottom bar as a f
 crumb|Breadcrumb transition|path reveal|Slide an ancestor out and append a destination|File browsers
 dropdown|Animated dropdown|popover|Unfold choices beneath a trigger|Option menus
 drawer|Navigation drawer|off-canvas menu|Slide a side sheet over dimmed content|Small screens
+#Overlays
+tooltip|Tooltip|hint, hover label|Wait before the first label, then switch instantly between neighbors|Icon toolbars
+context|Context menu|right-click menu, pop-up menu|Grow a menu out of the exact point that was pressed|File managers
+dialog|Modal dialog|alert, confirmation modal|Settle a dialog into place while the page behind it dims|Confirmations
+#Forms
+label|Floating label|animated placeholder, Material text field|Lift the placeholder into the border when the field gets focus|Sign-up forms
+code|Code input|one-time code, OTP, PIN field|Pop digits into separate boxes and confirm the finished code|Two-factor sign-in
+hold|Hold to confirm|press and hold, long press|Fill the button while it is held and drain it on early release|Destructive actions
+#Page transitions
+push|Page push and pop|directional navigation, slide between pages|Slide the next page over the current one and send it back out the same side|Lists that open details
+circle|Circular reveal|clip-path reveal, theme switch|Open the next page as a circle from the point that was pressed|Theme switches
+through|Fade through|Material fade through, sequential crossfade|Fade the old page out completely before the new one fades and scales in|Unrelated pages
 #Cursor
 custom|Custom cursor|crosshair|Replace the system pointer with a precision reticle|Drawing tools
 trail|Cursor trail|mouse tail|Leave shrinking dots at prior pointer positions|Interactive backgrounds
@@ -147,6 +163,7 @@ pull|Pull to refresh|drag refresh|Drag content down to expose a rotating loader|
 sheet|Bottom sheet|drag panel|Pull a rounded sheet up by its handle|Map details
 slider|Before and after|comparison slider|Drag a dividing line across two treatments|Photo editing
 peel|Sticker peel|corner fold|Roll back a corner to reveal its underside|Collectible stickers
+sortable|Drag to reorder|sortable list, drag sorting|Carry a row past its neighbors, which step aside, and drop it into the nearest slot|Playlists and priorities
 drag|Drag and drop|drop target|Carry a tile to a highlighted dashed slot|Kanban boards
 unlock|Slide to unlock|slide confirm|Drag a thumb along a confirmation track|Intentional actions
 resize|Resize handle|drag resize|Change a frame from its bottom corner|Canvas tools
@@ -184,13 +201,16 @@ export const items = rows
           ? "Drag"
           : category.startsWith("Hover") ||
               category === "Cursor" ||
-              "scramble shelf mouse reflection".split(" ").includes(id)
+              "scramble shelf mouse reflection tooltip".split(" ").includes(id)
             ? "Hover"
             : [
                   "Navigation",
                   "Microinteractions",
                   "Layout & transitions",
                   "3D & spatial",
+                  "Overlays",
+                  "Forms",
+                  "Page transitions",
                 ].includes(category)
               ? "Click"
               : "Auto";
@@ -228,6 +248,20 @@ export const hints: Record<string, string> = {
   toggle: "on off switch iPhone",
   stagger: "appear one by one in sequence",
   cursorMask: "see through cursor cutout",
+  tooltip: "small label when I hover an icon help text",
+  context: "menu opens where I right click",
+  dialog: "are you sure window in the middle popup box",
+  label: "placeholder moves up when I type material input",
+  code: "verification sms digits boxes 2fa",
+  hold: "keep pressing long press fills up are you sure",
+  push: "iOS navigation next screen slides in from the right back button",
+  circle: "dark mode switch grows from the button circle wipe",
+  through: "switch between tabs pages calm",
+  ticker: "numbers roll like a slot machine airport price changes",
+  stream: "ChatGPT answer appears word by word thinking shimmer",
+  shape: "one icon turns into another morphing svg",
+  sortable: "move items up and down in a list with my finger",
+  insert: "todo item appears and disappears other rows move",
   swipe: "dismiss mail dragging left",
 };
 export function related(item: Item) {
@@ -248,6 +282,12 @@ export function related(item: Item) {
     "custom trail preview scale cursorMask",
     "mesh grain blob distortion",
     "like success confetti check",
+    "tooltip context dialog dropdown command",
+    "label code hold error success",
+    "push circle through view shared",
+    "ticker count sortable reorder insert",
+    "stream type words letters",
+    "shape icon blob like",
   ].map((g) => g.split(" "));
   const match = groups.filter((a) => a.includes(item.id)).flat();
   return items

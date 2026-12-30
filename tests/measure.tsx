@@ -169,7 +169,11 @@ export async function rehearse() {
             key={item.id}
             style={{ position: "relative", width: 200, height: 119 }}
           >
-            <Preview item={item} reduced />
+            <Preview
+              item={item}
+              reduced
+              options={{ ...initial(item), duration: 100, delay: 0 }}
+            />
           </div>
         )),
       ),

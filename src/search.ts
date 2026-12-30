@@ -3,16 +3,16 @@ import { hints, items, type Item } from "./catalog";
 /** What each effect is made of or used on. Also shown as links in the app. */
 const tagged: Record<string, string> = {
   button:
-    "magnet expand elastic ripple press border fill success loading copy confetti like send container unlock neumo",
+    "magnet expand elastic ripple press border fill success loading copy confetti like send container unlock neumo hold",
   card: "tilt books cards stack cardflip glass reflection spot glow perspective",
-  list: "reorder swipe pull accordion morph filter stagger books skeleton preview dropdown",
-  text: "type scramble letters words mask kinetic variable textmorph rotate split liquid write marquee count tracking underline cursorMask glitch rgb velocity",
-  number: "count ring sequence",
+  list: "reorder swipe pull accordion morph filter stagger books skeleton preview dropdown insert sortable",
+  text: "type scramble letters words mask kinetic variable textmorph rotate split liquid write marquee count tracking underline cursorMask glitch rgb velocity ticker stream",
+  number: "count ring sequence ticker code",
   image: "curtain shared direction preview slider parallax cover shelf view",
-  icon: "icon burger check bell like dock copy send",
-  menu: "dropdown radial command burger nav drawer dock",
-  modal: "container command sheet drawer",
-  form: "toggle check error success loading steps slider unlock",
+  icon: "shape icon burger check bell like dock copy send",
+  menu: "dropdown radial command burger nav drawer dock context",
+  modal: "dialog container command sheet drawer",
+  form: "toggle check error success loading steps slider unlock label code hold",
   chart: "bars line pie scatter tree gauge heat donut network ring",
   background:
     "mesh grain particles noise blob moire distort attract repel mouse cloth distortion",
@@ -20,8 +20,10 @@ const tagged: Record<string, string> = {
   cursor:
     "custom trail distort attract repel scale cursorMask preview magnet glow spot tilt",
   mobile: "swipe pull sheet drawer burger floating unlock tabs toggle toast",
-  page: "view shared container page drawer parallax pin sticky horizontal snap progress",
+  page: "push circle through view shared container page drawer parallax pin sticky horizontal snap progress",
   grid: "flip filter masonry morph stagger iso heat",
+  overlay: "tooltip context dialog dropdown command drawer sheet toast",
+  ai: "stream dots skeleton type",
   celebration: "confetti like success check",
   physics:
     "spring inertia momentum bounce gravity collision pendulum rubber cloth squash",
@@ -71,6 +73,11 @@ const synonyms = [
   "nav navbar navigation header",
   "magnet magnetic attract sticky",
   "sort reorder rearrange",
+  "tooltip hint",
+  "code otp pin passcode verification",
+  "hold press longpress",
+  "ai llm chatgpt assistant",
+  "theme dark",
 ].map((group) => group.split(" "));
 const ignored = new Set(
   "a an and animation as be before being can effect feel for i if in is it like make me motion my of on one or over should show some something that the to want when with".split(
