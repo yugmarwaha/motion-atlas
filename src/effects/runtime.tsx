@@ -1,15 +1,15 @@
 import * as React from "react";
 import { animate, motion, useInView, useReducedMotion } from "motion/react";
+import {
+  type Timing,
+  clamp,
+  ease,
+  landing,
+  playtime,
+  returntime,
+  springAt,
+} from "./timing";
 
-export type Timing = {
-  duration: number;
-  intensity: number;
-  easing: string;
-  curve: number[];
-  stiffness: number;
-  damping: number;
-  mass: number;
-};
 export type EffectProps = {
   /** Supply a normalized progress value to scrub this effect. */
   progress?: number;
@@ -20,8 +20,23 @@ export type EffectProps = {
   disabled?: boolean;
   onActivate?: (event: React.MouseEvent<HTMLButtonElement>) => void;
   onProgress?: (value: number) => void;
+  /** Force the reduced version on or off instead of following the system. */
+  reducedMotion?: boolean;
   children?: React.ReactNode;
 };
+/** What replaces the movement when someone asks for less of it. */
+export type Alternative = {
+  mode: "fade" | "cut" | "highlight" | "flash" | "still";
+  /** The frame to flash or to hold still. */
+  at?: number;
+  /** Keep the full duration as a wait, when the time itself matters. */
+  wait?: boolean;
+};
+/**
+ * "trigger" waits for the delay and leaves in the exit time. "direct" follows
+ * a drag or scroll, which sets its own pace. "loop" repeats both ways.
+ */
+export type Mode = "trigger" | "direct" | "loop";
 export type Frame = {
   p: number;
   t: number;
@@ -32,54 +47,17 @@ export type Frame = {
   side: number;
   speed: number;
   trail: number[][];
+  /** Gap between staggered items, where 1 is the designed gap. */
+  stagger: number;
   children?: React.ReactNode;
 };
-export const clamp = (n: number, a = 0, b = 1) => Math.min(b, Math.max(a, n));
-export function ease(p: number, o: Timing) {
-  if (o.easing === "Linear") return p;
-  if (o.easing === "Spring") {
-    const w = Math.sqrt(o.stiffness / o.mass),
-      z = o.damping / (2 * w * o.mass),
-      t = p * (o.duration / 1000),
-      b = Math.sqrt(Math.abs(1 - z * z)),
-      v = b * w * t;
-    if (z > 1)
-      return (
-        1 -
-        ((z + b) * Math.exp((-z + b) * w * t) -
-          (z - b) * Math.exp((-z - b) * w * t)) /
-          (2 * b)
-      );
-    return (
-      1 -
-      Math.exp(-z * w * t) * (Math.cos(v) + (b ? (z * Math.sin(v)) / b : w * t))
-    );
-  }
-  const [x, y, u, v] =
-    o.easing === "Custom"
-      ? o.curve
-      : o.easing === "Ease out"
-        ? [0.2, 0.8, 0.3, 1]
-        : [0.42, 0, 0.58, 1];
-  const f = (a: number, b: number, t: number) =>
-    3 * t * (1 - t) * ((1 - t) * a + t * b) + t ** 3;
-  let l = 0,
-    h = 1;
-  for (let i = 0; i < 15; i++) {
-    let m = (l + h) / 2;
-    if (f(x, u, m) < p) l = m;
-    else h = m;
-  }
-  return p === 0 || p === 1 ? p : f(y, v, (l + h) / 2);
-}
 export type Playback = {
   ref: React.RefObject<HTMLButtonElement | null>;
   live: boolean;
   reduced: boolean;
-  duration: number;
   value: React.RefObject<number>;
   seek: (n: number) => void;
-  play: (to: number, loop?: boolean) => void;
+  play: (to: number, mode?: Mode) => void;
   stop: () => void;
   point: (x: number, y: number, entry?: boolean, speed?: number) => void;
 };
@@ -132,18 +110,17 @@ export function useHover({
     },
   };
 }
-export function useClick({
-  play,
-  point,
-  live,
-  value,
-}: Playback): ReturnType<Trigger> {
+export function useClick(
+  { play, point, live, value }: Playback,
+  everywhere = false,
+): ReturnType<Trigger> {
   const next = React.useRef(1);
   return {
     "aria-pressed": value.current > 0.5,
     onClick: (e) => {
       if (!live) return;
-      if (e.detail) {
+      // Closing returns to the point it opened from.
+      if (e.detail && (everywhere || next.current)) {
         const b = e.currentTarget.getBoundingClientRect(),
           scale = Math.min(b.width / 320, b.height / 190) || 1;
         point(
@@ -158,35 +135,72 @@ export function useClick({
   };
 }
 export function usePulse({ seek, ...args }: Playback): ReturnType<Trigger> {
-  const events = useClick({
-    ...args,
-    seek,
-    play: () => {
-      seek(0);
-      args.play(1);
+  const events = useClick(
+    {
+      ...args,
+      seek,
+      play: () => {
+        seek(0);
+        args.play(1);
+      },
     },
-  });
+    true,
+  );
   return { ...events, "aria-pressed": undefined };
+}
+/** Runs only while pressed. Letting go early takes it back. */
+export function useHold({ play, live, value }: Playback): ReturnType<Trigger> {
+  const keyed = React.useRef(false);
+  const press = () => {
+    if (live) play(value.current === 1 ? 0 : 1);
+  };
+  const release = () => {
+    if (value.current < 1) play(0);
+  };
+  return {
+    onPointerDown: (e) => {
+      if (e.button) return;
+      e.currentTarget.setPointerCapture(e.pointerId);
+      press();
+    },
+    onPointerUp: release,
+    onPointerCancel: release,
+    onBlur: release,
+    // A long press on a touch screen would open the browser’s own menu.
+    onContextMenu: (e) => e.preventDefault(),
+    onKeyDown: (e) => {
+      if (e.key !== " " && e.key !== "Enter") return;
+      keyed.current = true;
+      if (!e.repeat) press();
+    },
+    onKeyUp: (e) => {
+      if (e.key !== " " && e.key !== "Enter") return;
+      release();
+      // The click that a key press causes has arrived by then.
+      setTimeout(() => (keyed.current = false));
+    },
+    onClick: (e) => {
+      // Assistive tools can click but not hold.
+      if (!e.detail && !keyed.current) press();
+    },
+  };
 }
 export function useAuto({
   play,
   live,
-  reduced,
   seek,
   stop,
-  duration,
 }: Playback): ReturnType<Trigger> {
   React.useEffect(() => {
     if (!live) return;
-    if (reduced) seek(0.65);
-    else play(1, true);
+    play(1, "loop");
     return stop;
-  }, [live, reduced, duration, play, seek, stop]);
+  }, [live, play, stop]);
   return {
     onClick: () => {
       if (live) {
         seek(0);
-        play(1, true);
+        play(1, "loop");
       }
     },
   };
@@ -203,13 +217,13 @@ export function useScroll(
     const shift = (delta: number) => {
       dest.current = clamp(dest.current + delta / 450);
       point(0, 0, false, delta);
-      play(dest.current);
+      play(dest.current, "direct");
       clearTimeout(timer);
       timer = setTimeout(() => {
         point(0, 0, false, 0);
         if (snap) {
           dest.current = Math.round(dest.current * 3) / 3;
-          play(dest.current);
+          play(dest.current, "direct");
         }
       }, 180);
     };
@@ -246,7 +260,7 @@ export function useScroll(
     onClick: (e) => {
       if (live && !e.detail) {
         dest.current = value.current > 0.5 ? 0 : 1;
-        play(dest.current);
+        play(dest.current, "direct");
       }
     },
   };
@@ -260,6 +274,12 @@ export function useDrag(
   mode = "snap",
 ): ReturnType<Trigger> {
   const start = React.useRef({ x: 0, y: 0, p: 0, time: 0, velocity: 0 });
+  // The slot that quick key presses count from while the row still moves.
+  const aim = React.useRef(0);
+  const settle = (to: number) => {
+    aim.current = to;
+    play(to, "direct");
+  };
   return {
     onPointerDown: (e) => {
       if (!live) return;
@@ -299,26 +319,40 @@ export function useDrag(
       if (!live) return;
       if (mode === "coast") {
         const d = start.current;
-        play(
+        settle(
           clamp(
             value.current +
               (reduced || e.timeStamp - d.time > 100 ? 0 : d.velocity * 180),
           ),
         );
       } else if (mode !== "absolute")
-        play(mode === "return" ? 0 : Number(value.current > 0.5));
+        settle(
+          mode === "return"
+            ? 0
+            : mode === "slots"
+              ? Math.round(value.current * 3) / 3
+              : Number(value.current > 0.5),
+        );
     },
-    onPointerCancel: () => play(start.current.p),
+    onPointerCancel: () => settle(start.current.p),
     onClick: (e) => {
-      if (live && !e.detail) play(value.current > 0.5 ? 0 : 1);
+      if (live && !e.detail) settle(value.current > 0.5 ? 0 : 1);
     },
     onKeyDown: (e) => {
       if (live && ["Home", "End"].includes(e.key)) {
         e.preventDefault();
         stop();
-        seek(e.key === "End" ? 1 : 0);
+        aim.current = e.key === "End" ? 1 : 0;
+        seek(aim.current);
       }
-      if (live && e.key.startsWith("Arrow")) {
+      if (live && mode === "slots" && /^Arrow(Up|Down)$/.test(e.key)) {
+        e.preventDefault();
+        settle(
+          clamp(
+            Math.round(aim.current * 3 + (e.key === "ArrowDown" ? 1 : -1)) / 3,
+          ),
+        );
+      } else if (live && e.key.startsWith("Arrow")) {
         stop();
         e.preventDefault();
         seek(
@@ -339,6 +373,9 @@ export function useUp(p: Playback) {
 }
 export function useDown(p: Playback) {
   return useDrag(p, "down", "return");
+}
+export function useSlots(p: Playback) {
+  return useDrag(p, "down", "slots");
 }
 export function useRubber(p: Playback) {
   return useDrag(p, "right", "return");
@@ -361,7 +398,9 @@ export function Surface({
   disabled,
   onActivate,
   onProgress,
+  reducedMotion,
   children,
+  alternative,
   drag = false,
   cursor = "pointer",
   background = "transparent",
@@ -369,19 +408,27 @@ export function Surface({
   render: React.ComponentType<Frame>;
   interaction: Trigger;
   settings: Timing;
+  alternative: Alternative;
   drag?: boolean;
   cursor?: string;
   background?: string;
 }) {
   const ref = React.useRef<HTMLButtonElement>(null);
   const visible = useInView(ref);
-  const reduced = !!useReducedMotion();
+  const preference = !!useReducedMotion();
+  const reduced = reducedMotion ?? preference;
+  const { mode: instead, at = 0.65, wait: timed = false } = alternative;
   const live = visible && !disabled && progress == null;
   const options = { ...settings, ...timing };
-  const duration = Math.max(1, options.duration);
+  const { easing, stiffness, damping, mass, delay = 0 } = options;
+  const duration = Math.max(1, playtime(options)),
+    exit = Math.max(1, returntime(options));
   const [scale, resize] = React.useState(1);
-  const [elapsed, update] = React.useState(0);
+  const [frame, update] = React.useState<{ p: number; t?: number }>({ p: 0 });
+  // A dissolve in progress: the state being left and how far it has gone.
+  const [mix, blend] = React.useState<{ from: number; amount: number }>();
   const value = React.useRef(0);
+  const position = React.useRef({ t: 0, speed: 0 });
   const [pointer, setPointer] = React.useState({
     x: 38,
     y: 14,
@@ -412,30 +459,134 @@ export function Surface({
   const stop = React.useCallback(() => {
     running.current?.stop();
     running.current = null;
+    position.current.speed = 0;
+    blend(undefined);
   }, []);
   const seek = React.useCallback((n: number) => {
     value.current = n;
-    update(n);
+    position.current = { t: n, speed: 0 };
+    update({ p: n, t: n });
   }, []);
   const play = React.useCallback(
-    (to: number, loop = false) => {
+    (to: number, mode: Mode = "trigger") => {
+      const { t: start, speed } = position.current;
       stop();
       if (!live) return;
+      const wait = (ms: number, next: () => void) => {
+        const timer = setTimeout(next, ms);
+        running.current = { stop: () => clearTimeout(timer) };
+      };
       if (reduced) {
-        seek(to);
+        if (mode === "loop" || instead === "still") return seek(at);
+        if (instead === "cut") return seek(to);
+        const dissolve = (to: number, after?: () => void) => {
+          const from = value.current;
+          if (from === to) return;
+          seek(to);
+          running.current = animate(0, 1, {
+            duration: 0.2,
+            ease: "linear",
+            onUpdate: (amount) => blend({ from, amount }),
+            onComplete: () => {
+              blend(undefined);
+              after?.();
+            },
+          });
+        };
+        const pause =
+          to && !value.current && mode === "trigger"
+            ? delay + (timed ? duration : 0)
+            : 0;
+        if (instead === "fade" && pause)
+          return wait(pause, () => dissolve(Math.round(to)));
+        if (instead !== "flash") return dissolve(Math.round(to));
+        if (to) dissolve(at, () => wait(700, () => dissolve(0)));
         return;
       }
-      if (loop) seek(0);
-      running.current = animate(value.current, to, {
-        duration: (duration / 1000) * Math.abs(to - value.current),
-        ease: "linear",
-        repeat: loop ? Infinity : 0,
-        repeatType: "reverse",
-        repeatDelay: 0.65,
-        onUpdate: seek,
-      });
+      if (mode === "loop") {
+        // Both ways with a hold at each end. The delay comes before entering.
+        const hold = 650,
+          total = delay + duration + hold + exit + hold;
+        const frames = [
+          [0, 0],
+          ...(delay ? [[delay, 0]] : []),
+          [delay + duration, 1],
+          [delay + duration + hold, 1],
+          [total - hold, 0],
+          [total, 0],
+        ];
+        running.current = animate(
+          0,
+          frames.map(([, p]) => p),
+          {
+            duration: total / 1000,
+            times: frames.map(([ms]) => ms / total),
+            ease: "linear",
+            repeat: Infinity,
+            onUpdate: (n) => {
+              value.current = n;
+              update({ p: n });
+            },
+          },
+        );
+        return;
+      }
+      const run = () => {
+        if (easing === "Spring") {
+          // Start from wherever the effect is now, keeping its speed, so that a
+          // reversal or another scroll step neither jumps nor starts from rest.
+          const seconds = duration / 1000;
+          if (start === to && !speed) return seek(to);
+          let last = 0;
+          running.current = animate(0, seconds, {
+            duration: seconds,
+            ease: "linear",
+            onUpdate: (s) => {
+              if (s >= seconds) return seek(to);
+              const left = springAt(s, { stiffness, damping, mass });
+              const t =
+                to +
+                ((start - to) * left.distance + speed * left.speed) *
+                  landing(s / seconds);
+              position.current = {
+                t,
+                speed: s > last ? (t - position.current.t) / (s - last) : speed,
+              };
+              last = s;
+              // Effects read exactly 0 as idle, so stay above it while moving.
+              value.current = clamp(t, 0.001);
+              update({ p: value.current, t });
+            },
+          });
+          return;
+        }
+        const length =
+          mode === "trigger" && to < value.current ? exit : duration;
+        running.current = animate(value.current, to, {
+          duration: (length / 1000) * Math.abs(to - value.current),
+          ease: "linear",
+          onUpdate: seek,
+        });
+      };
+      if (delay && mode === "trigger" && to && !value.current) wait(delay, run);
+      else run();
     },
-    [live, duration, reduced, stop, seek],
+    [
+      live,
+      duration,
+      exit,
+      delay,
+      easing,
+      stiffness,
+      damping,
+      mass,
+      reduced,
+      instead,
+      at,
+      timed,
+      stop,
+      seek,
+    ],
   );
   React.useEffect(() => {
     if (!live) stop();
@@ -460,11 +611,52 @@ export function Surface({
     value,
     seek,
     stop,
-    duration,
   });
-  const p = clamp(progress ?? elapsed),
-    t = ease(p, options),
-    k = options.intensity / 100;
+  const p = clamp(progress ?? frame.p),
+    k = options.intensity / 100,
+    resting = reduced && instead === "highlight",
+    // An effect that only brightens ignores the pointer. None shows its speed.
+    aim = !reduced
+      ? pointer
+      : resting
+        ? { ...pointer, x: 0, y: 0, speed: 0, trail: [] }
+        : { ...pointer, speed: 0 };
+  const draw = (p: number) => {
+    const t =
+      progress == null &&
+      easing === "Spring" &&
+      p === frame.p &&
+      frame.t != null
+        ? frame.t
+        : ease(p, options);
+    return (
+      <Design
+        {...aim}
+        p={p}
+        t={t}
+        k={k}
+        v={t * k}
+        stagger={(options.stagger ?? 100) / 100}
+      >
+        {children}
+      </Design>
+    );
+  };
+  const art = (opacity = 1): React.CSSProperties => ({
+    display: "grid",
+    placeItems: "center",
+    position: "absolute",
+    width: 320,
+    height: 190,
+    transform: "scale(" + scale + ")",
+    ...(mix && !resting && { opacity, mixBlendMode: "plus-lighter" as const }),
+    ...(resting && {
+      filter:
+        "brightness(" +
+        (1 + 0.3 * (mix ? mix.from + (p - mix.from) * mix.amount : p)) +
+        ")",
+    }),
+  });
   React.useEffect(() => {
     onProgress?.(p);
   }, [onProgress, p]);
@@ -519,16 +711,21 @@ export function Surface({
           display: "grid",
           placeItems: "center",
           position: "absolute",
-          width: 320,
-          height: 190,
-          transform: "scale(" + scale + ")",
+          inset: 0,
+          // Lets the two halves of a dissolve add up to exactly one image.
+          isolation: mix && !resting ? "isolate" : undefined,
           pointerEvents: "none",
         }}
       >
         <style>{"[data-motion-art] *{box-sizing:border-box}"}</style>
-        <Design {...pointer} p={p} t={t} k={k} v={t * k}>
-          {children}
-        </Design>
+        {mix && !resting && (
+          <span key="before" style={art(1 - mix.amount)}>
+            {draw(mix.from)}
+          </span>
+        )}
+        <span key="now" style={art(mix?.amount)}>
+          {draw(resting ? 0 : p)}
+        </span>
       </span>
     </motion.button>
   );

@@ -109,7 +109,78 @@ export const ridgePaths = sequence(6).map(
       .join(" ") +
     "V210Z",
 );
-export function Landscape({ shift = 0 }: { shift?: number }) {
+/** Your own words in place of the sample text. */
+export const wording = (children: React.ReactNode, sample: string) =>
+  typeof children === "string" && children ? children : sample;
+/** The font size that keeps your own words inside the room, never larger. */
+export const fit = (children: React.ReactNode, size: number, room: number) => {
+  if (typeof children !== "string") return size;
+  // Rough widths: capitals and wide letters, then scripts with square signs.
+  const width = Array.from(children).reduce(
+    (sum, c) =>
+      sum + (c > "\u02ff" ? 1.05 : /[A-Z@%&mw]/.test(c) ? 0.78 : 0.56),
+    0,
+  );
+  return Math.min(size, room / width);
+};
+/** Your own words on one line, or the sample when there are none. */
+export function Wording({
+  sample,
+  size = 15,
+  room,
+  pad,
+  children,
+}: {
+  sample: string;
+  size?: number;
+  room: number;
+  /** Space at both ends, where the shape grows with the words. */
+  pad?: number;
+  children?: React.ReactNode;
+}) {
+  if (typeof children !== "string") return children ?? sample;
+  const fontSize = fit(children, size, room);
+  return (
+    <span
+      style={{
+        fontSize,
+        // Inherited spacing is a fixed length, made for the full size.
+        letterSpacing: fontSize < size ? "-.02em" : undefined,
+        whiteSpace: "nowrap",
+        padding: pad && "0 " + pad + "px",
+      }}
+    >
+      {children}
+    </span>
+  );
+}
+/** The address of your own picture. */
+export const Picture = React.createContext("");
+export function Landscape({ shift }: { shift?: number }) {
+  const picture = React.useContext(Picture);
+  if (picture)
+    return (
+      <img
+        src={picture}
+        alt=""
+        draggable={false}
+        style={{
+          position: "absolute",
+          inset: 0,
+          width: "100%",
+          height: "100%",
+          objectFit: "cover",
+          // Larger than its frame while it moves, so no edge shows.
+          transform:
+            shift == null
+              ? undefined
+              : offset(-20 * Math.tanh(shift * 0.028)) + " scale(1.4)",
+        }}
+      />
+    );
+  return <Scenery shift={shift} />;
+}
+export function Scenery({ shift = 0 }: { shift?: number }) {
   return (
     <span
       style={{

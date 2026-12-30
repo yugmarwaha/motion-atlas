@@ -1,8 +1,9 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
+import { pages } from "./tools/pages.ts";
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), pages()],
   server: { host: "127.0.0.1", port: 5173 },
   build: {
     rolldownOptions: {

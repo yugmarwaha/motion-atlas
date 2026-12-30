@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width" />
+  <title>Scroll-linked animation</title>
+  <style>
+    body {
+      margin: 0;
+      background: #1a1a1d;
+      color: #f4f1e8;
+      font:
+        600 16px/1.4 system-ui,
+        sans-serif;
+    }
+
+    /* The page is four screens tall. The stage stays while it scrolls past. */
+    main {
+      height: 400vh;
+    }
+    .stage {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      display: grid;
+      place-items: center;
+      overflow: clip;
+    }
+
+    .tile {
+      width: 98px;
+      height: 98px;
+      display: grid;
+      place-items: center;
+      border-radius: 18px;
+      background: #ff5a2a;
+      font-size: 40px;
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      @supports (animation-timeline: scroll()) {
+        .tile {
+          animation: turn 1ms linear both;
+          animation-timeline: scroll();
+        }
+        @keyframes turn {
+          to {
+            rotate: 1turn;
+          }
+        }
+      }
+    }
+  </style>
+  <main>
+    <div class="stage"><div class="tile">✳</div></div>
+  </main>
+</html>

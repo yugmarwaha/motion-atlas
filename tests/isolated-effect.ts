@@ -1,7 +1,8 @@
 // Test-only fixture for rendering the same effect outside the gallery stylesheet.
 import type { Item } from "../src/catalog";
-import { spec } from "../src/effects";
-import type { Timing } from "../src/effects/runtime";
+import { spec } from "../src/effects/spec";
+import type { Timing } from "../src/effects/timing";
+import timing from "../src/effects/timing.ts?raw";
 import runtime from "../src/effects/runtime.tsx?raw";
 import art from "../src/effects/art.tsx?raw";
 import patterns from "../src/effects/patterns.tsx?raw";
@@ -9,7 +10,7 @@ import patterns from "../src/effects/patterns.tsx?raw";
 // One top-level export per declaration. Resolve dependencies recursively so
 // snippets never need a project-local import or the rest of the gallery.
 const declarations = new Map<string, string>();
-for (const source of [runtime, art, patterns]) {
+for (const source of [timing, runtime, art, patterns]) {
   for (const block of source.split(/(?=^export )/m)) {
     const name = block.match(/^export (?:type|const|function) (\w+)/)?.[1];
     if (name) declarations.set(name, block.trim().slice(7));
@@ -23,6 +24,7 @@ export function isolatedEffect(item: Item, settings: Timing) {
     if (!declaration || selected.has(key)) return;
     selected.add(key);
     for (const token of declaration
+      .replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*/gm, "")
       .replace(/(["'])(?:\\.|(?!\1).)*\1/g, "")
       .match(/\b[A-Za-z_]\w*/g) ?? [])
       include(token);
@@ -58,7 +60,8 @@ export default function ${component}(props: EffectProps) {
       label=${JSON.stringify(item.name)}
       background=${JSON.stringify(style.background)}
       cursor=${JSON.stringify(style.cursor)}
-      drag={${style.drag}}
+            drag={${style.drag}}
+      alternative={${JSON.stringify(style.alternative)}}
       {...props}
     />
   );

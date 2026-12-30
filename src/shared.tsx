@@ -1,150 +1,60 @@
-import { useState, useEffect } from "react";
-import { ease } from "./effects/runtime";
+import { createContext, useContext, useId, useState } from "react";
+import { ease } from "./effects/timing";
+import { useContent, worded } from "./content";
 import { Effect } from "./effects";
-import { Sparkles, Check, Link2, AlertCircle } from "lucide-react";
+import { Picture } from "./effects/art";
+import {
+  Sparkles,
+  Check,
+  Link2,
+  AlertCircle,
+  Layers,
+  ChevronDown,
+  CodeXml,
+} from "lucide-react";
 import { type Item, items } from "./catalog";
-export const defaults = {
-  duration: 1200,
-  easing: "Ease in-out",
-  intensity: 100,
-  curve: [0.2, 0.8, 0.4, 1],
-  stiffness: 150,
-  damping: 12,
-  mass: 1,
-};
-export type Settings = typeof defaults;
-export function initial(item: Item) {
-  return {
-    ...defaults,
-    duration:
-      item.trigger === "Auto" ? 2200 : item.trigger === "Hover" ? 360 : 700,
-  };
-}
-export function stored<T>(key: string, fallback: T): T {
-  try {
-    return JSON.parse(localStorage.getItem(key) ?? "null") ?? fallback;
-  } catch {
-    return fallback;
-  }
-}
-export function useStore<T>(key: string, def: T) {
-  const [state, set] = useState<T>(() => stored(key, def));
-  useEffect(() => {
-    localStorage.setItem(key, JSON.stringify(state));
-  }, [state, key]);
-  return [state, set] as const;
-}
+import { curves, nameOf } from "./curves";
+import { timingControls } from "./effects/spec";
+import { initial, type Settings } from "./settings";
+import { stacks, type Stack } from "./stacks";
+export { defaults, initial, type Settings } from "./settings";
+export { timingControls } from "./effects/spec";
+export { useStore } from "./store";
 export const byId = (id: string) => items.find((i) => i.id === id) ?? items[0];
-export function promptFor(i: Item, o: Settings) {
-  const k = o.intensity / 100;
-  const px = (n: number) => +(n * k).toFixed(2) + "px";
-  const details: Record<string, string> = {
-    books:
-      "Arrange seven upright spines at 24px intervals. Offset neighbors by " +
-      px(14) +
-      " each away from the active spine, lift it by an additional " +
-      px(16) +
-      " and add " +
-      (6 * k).toFixed(1) +
-      "° of rotation.",
-    magnet:
-      "Translate a 146×50px pill by " +
-      (45 * k).toFixed(1) +
-      "% of the horizontal and " +
-      (50 * k).toFixed(1) +
-      "% of the vertical pointer offset from center.",
-    layers:
-      "Project three 99px rounded squares at 45° with vertical scale 0.55. Increase their vertical spacing from 26px by " +
-      px(15) +
-      ".",
-    dock:
-      "Weight five icons by a Gaussian falloff with a 40px radius. Peak scale is " +
-      (1 + 0.55 * k).toFixed(2) +
-      ".",
-    cardflip:
-      "Rotate the face up to " +
-      180 * k +
-      "° and swap content halfway through.",
-    ripple:
-      "Clip a fading wave to a 126×44px pill and expand it to a radius of " +
-      px(130) +
-      ".",
-    toggle: "Move the 42px thumb " + px(43) + " across a 95px rounded track.",
-    parallax:
-      "Sample six mountain contours at offsets of " +
-      [1, 2, 3, 4, 5, 6].map((n) => px(25.2 * n)).join(", ") +
-      ".",
-    stagger:
-      "Animate five tiles upward by " +
-      px(57) +
-      " each. Offset the starts by 12% of the total duration.",
-    spring: "Display the displacement curve and track it with a moving dot.",
-    curtain:
-      "Clip a landscape to a 182×114px frame. Retract its cover upward from the bottom.",
-    type: "Type Motion in bold 48px type beside a blinking orange caret.",
-  };
-  return (
-    "Implement " +
-    i.name +
-    " (" +
-    i.aliases +
-    "). " +
-    i.info +
-    ". " +
-    (details[i.id] ? details[i.id] + " " : "") +
-    "Trigger on " +
-    ({
-      Hover: "pointer entry, tracking the pointer and reversing on leave",
-      Click: "click or keyboard activation",
-      Scroll: "local scrolling, mapping 450px to progress",
-      Drag: "pointer drag with touch support",
-      Auto: "automatic playback, repeating with a 650ms hold",
-    }[i.trigger] ?? i.trigger) +
-    ". Use " +
-    o.duration +
-    "ms per full transition with " +
-    o.easing +
-    (o.easing === "Custom"
-      ? " cubic-bezier(" + o.curve.join(", ") + ")"
-      : o.easing === "Spring"
-        ? " stiffness " +
-          o.stiffness +
-          ", damping " +
-          o.damping +
-          ", mass " +
-          o.mass
-        : "") +
-    " easing and " +
-    o.intensity +
-    "% intensity. Preserve hit targets and respect prefers-reduced-motion."
-  );
-}
 export function Preview({
   item,
   options,
   time,
   blind = false,
+  reduced,
 }: {
   item: Item;
   options?: Settings;
   time?: number;
   blind?: boolean;
+  reduced?: boolean;
   large?: boolean;
 }) {
+  const { text, picture } = useContent();
   return (
-    <Effect
-      item={item}
-      settings={options ?? initial(item)}
-      progress={time}
-      className="pattern"
-      label={blind ? "Guess this motion" : item.name + " preview"}
-      style={{
-        position: "absolute",
-        inset: 0,
-        height: "100%",
-        aspectRatio: "auto",
-      }}
-    />
+    <Picture value={picture}>
+      <Effect
+        item={item}
+        settings={options ?? initial(item)}
+        progress={time}
+        reducedMotion={reduced}
+        className="pattern"
+        label={blind ? "Guess this motion" : item.name + " preview"}
+        style={{
+          position: "absolute",
+          inset: 0,
+          height: "100%",
+          aspectRatio: "auto",
+        }}
+      >
+        {(worded.has(item.id) && text.trim()) || undefined}
+      </Effect>
+    </Picture>
   );
 }
 export function Slider({
@@ -164,14 +74,17 @@ export function Slider({
   unit?: string;
   change: (v: number) => void;
 }) {
+  // Without an explicit target the label would name the output, not the input.
+  const id = useId();
   return (
-    <label className="slider">
+    <label className="slider" htmlFor={id}>
       {label}
       <output>
         {+value.toFixed(2)}
         {unit}
       </output>
       <input
+        id={id}
         type="range"
         {...{ min, max, step, value }}
         onChange={(e) => change(+e.target.value)}
@@ -182,10 +95,15 @@ export function Slider({
 export function Controls({
   o,
   set,
+  item,
+  exits = true,
 }: {
   o: Settings;
   set: (s: Settings) => void;
+  item?: Item;
+  exits?: boolean;
 }) {
+  const uses = item && timingControls(item);
   return (
     <>
       <Slider
@@ -200,14 +118,34 @@ export function Controls({
       <label>
         Easing
         <select
-          value={o.easing}
-          onChange={(e) => set({ ...o, easing: e.target.value })}
+          value={nameOf(o) ?? o.easing}
+          onChange={(e) =>
+            set({
+              ...o,
+              ...(curves.find((c) => c.name === e.target.value && c.settings)
+                ?.settings ?? { easing: e.target.value }),
+            })
+          }
         >
           {["Linear", "Ease out", "Ease in-out", "Spring", "Custom"].map(
             (n) => (
               <option key={n}>{n}</option>
             ),
           )}
+          {[...new Set(curves.map((c) => c.group))].map((group) => {
+            const own = curves.filter(
+              (c) => c.group === group && c.settings && c.name !== "Linear",
+            );
+            return (
+              !!own.length && (
+                <optgroup key={group} label={group}>
+                  {own.map((c) => (
+                    <option key={c.name}>{c.name}</option>
+                  ))}
+                </optgroup>
+              )
+            );
+          })}
         </select>
       </label>
       {o.easing === "Spring" &&
@@ -223,6 +161,37 @@ export function Controls({
           />
         ))}
       {o.easing === "Custom" && <Curve o={o} set={set} />}
+      {uses?.exit && exits && o.easing !== "Spring" && (
+        <Slider
+          label="Exit duration"
+          min={50}
+          max={4000}
+          step={10}
+          value={o.exit || o.duration}
+          change={(exit) => set({ ...o, exit: exit === o.duration ? 0 : exit })}
+          unit="ms"
+        />
+      )}
+      {uses?.delay && (
+        <Slider
+          label="Delay"
+          max={2000}
+          step={10}
+          value={o.delay}
+          change={(delay) => set({ ...o, delay })}
+          unit="ms"
+        />
+      )}
+      {uses?.stagger && (
+        <Slider
+          label="Stagger"
+          max={300}
+          step={5}
+          value={o.stagger}
+          change={(stagger) => set({ ...o, stagger })}
+          unit="%"
+        />
+      )}
       <Slider
         label="Intensity"
         min={25}
@@ -237,7 +206,7 @@ export function Controls({
 function Curve({ o, set }: { o: Settings; set: (s: Settings) => void }) {
   const [x, y, a, b] = o.curve;
   return (
-    <svg className="curve" viewBox="-10 -36 220 172">
+    <svg className="curve" viewBox="-10 -70 220 240">
       <path
         d={`M0 100 L${200 * x} ${100 - y * 100} M200 0 L${a * 200} ${100 - b * 100}`}
         stroke="#999"
@@ -264,8 +233,8 @@ function Curve({ o, set }: { o: Settings; set: (s: Settings) => void }) {
               curve = [...o.curve];
             curve[n] = +Math.min(1, Math.max(0, u.x / 200)).toFixed(2);
             curve[n + 1] = +Math.min(
-              1.25,
-              Math.max(-0.25, 1 - u.y / 100),
+              1.6,
+              Math.max(-0.6, 1 - u.y / 100),
             ).toFixed(2);
             set({ ...o, curve });
           }}
@@ -295,10 +264,12 @@ export function Copy({
   value,
   label,
   quickFor,
+  plain = false,
 }: {
   value: string;
   label: string;
   quickFor?: string;
+  plain?: boolean;
 }) {
   const [status, setStatus] = useState("");
   const Icon =
@@ -308,16 +279,18 @@ export function Copy({
         ? AlertCircle
         : label === "Share link"
           ? Link2
-          : Sparkles;
+          : ["Copy embed", "Copy HTML", "Copy code"].includes(label)
+            ? CodeXml
+            : Sparkles;
   return (
     <button
       type="button"
       className={
         quickFor
           ? "icon quick"
-          : label === "Share link"
-            ? "share"
-            : "copy-prompt"
+          : label === "Copy AI prompt"
+            ? "copy-prompt"
+            : "share"
       }
       aria-label={quickFor ? "Copy AI prompt for " + quickFor : label}
       title={status || label}
@@ -331,13 +304,37 @@ export function Copy({
         setTimeout(() => setStatus(""), 1600);
       }}
     >
-      <Icon aria-hidden="true" />
+      {(!plain || status) && <Icon aria-hidden="true" />}
       <span
         aria-live="polite"
         className={quickFor ? "visually-hidden" : undefined}
       >
-        {status || label}
+        {status || (plain ? label.replace("Copy ", "") : label)}
       </span>
     </button>
+  );
+}
+
+export const StackContext = createContext<{
+  stack: Stack;
+  choose: (stack: Stack) => void;
+}>({ stack: stacks[0], choose: () => {} });
+export function StackPicker() {
+  const { stack, choose } = useContext(StackContext);
+  return (
+    <label className="sort stack">
+      <Layers />
+      {stack}
+      <ChevronDown />
+      <select
+        aria-label="Stack for AI prompts"
+        value={stack}
+        onChange={(e) => choose(e.target.value as Stack)}
+      >
+        {stacks.map((name) => (
+          <option key={name}>{name}</option>
+        ))}
+      </select>
+    </label>
   );
 }

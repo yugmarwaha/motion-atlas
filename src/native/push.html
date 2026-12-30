@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width" />
+  <title>Page push and pop</title>
+  <style>
+    :root {
+      --time: 480ms;
+      --ease: cubic-bezier(0.32, 0.72, 0, 1);
+    }
+    body {
+      margin: 0;
+      background: #1a1a1d;
+      color: #f4f1e8;
+      font:
+        600 16px/1.4 system-ui,
+        sans-serif;
+    }
+    [hidden] {
+      display: none !important;
+    }
+    .page {
+      min-height: 100vh;
+      display: grid;
+      place-content: center;
+      justify-items: center;
+      gap: 14px;
+    }
+    button {
+      padding: 10px 18px;
+      border: 0;
+      border-radius: 10px;
+      background: #ffffff24;
+      color: inherit;
+      font: inherit;
+      cursor: pointer;
+    }
+    .photo {
+      background: linear-gradient(#5d83bd, #f2b8a0 55%, #27375a 56%);
+    }
+
+    ::view-transition-old(root),
+    ::view-transition-new(root) {
+      animation: var(--time) var(--ease) both;
+      mix-blend-mode: normal;
+    }
+    /* Forward: the new page covers the old one, which drifts and dims. */
+    [data-go="forward"]::view-transition-new(root) {
+      animation-name: cover;
+    }
+    [data-go="forward"]::view-transition-old(root) {
+      animation-name: recede;
+    }
+    /* Back: the same path the other way, with the old page on top. */
+    [data-go="back"]::view-transition-old(root) {
+      z-index: 1;
+      animation-name: uncover;
+    }
+    [data-go="back"]::view-transition-new(root) {
+      animation-name: approach;
+    }
+    @keyframes cover {
+      from {
+        translate: 100%;
+      }
+    }
+    @keyframes recede {
+      to {
+        translate: -28%;
+        filter: brightness(0.55);
+      }
+    }
+    @keyframes uncover {
+      to {
+        translate: 100%;
+      }
+    }
+    @keyframes approach {
+      from {
+        translate: -28%;
+        filter: brightness(0.55);
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      ::view-transition-group(*),
+      ::view-transition-old(*),
+      ::view-transition-new(*) {
+        animation: none !important;
+      }
+    }
+  </style>
+  <div class="page">
+    <h1>Places</h1>
+    <button>Open Coast</button>
+  </div>
+  <div class="page photo" hidden>
+    <h1>Coast</h1>
+    <button>Back</button>
+  </div>
+  <script>
+    const [list, detail] = document.querySelectorAll(".page");
+    function show(next, event) {
+      const update = () => {
+        list.hidden = next !== list;
+        detail.hidden = next !== detail;
+        next.querySelector("button").focus({ preventScroll: true });
+      };
+      document.documentElement.dataset.go =
+        next === detail ? "forward" : "back";
+      // Without support the page simply changes.
+      if (!document.startViewTransition) return update();
+      // A newer transition may skip this one, which is fine.
+      document.startViewTransition(update).ready.catch(() => {});
+    }
+    list.querySelector("button").onclick = (event) => show(detail, event);
+    detail.querySelector("button").onclick = (event) => show(list, event);
+  </script>
+</html>

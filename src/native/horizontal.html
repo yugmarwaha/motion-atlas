@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width" />
+  <title>Horizontal scroll</title>
+  <style>
+    body {
+      margin: 0;
+      background: #1a1a1d;
+      color: #f4f1e8;
+      font:
+        600 16px/1.4 system-ui,
+        sans-serif;
+    }
+
+    .track {
+      display: flex;
+      gap: 14px;
+      width: max-content;
+      padding: 24px;
+    }
+    .track div {
+      width: 150px;
+      height: 180px;
+      display: grid;
+      place-items: center;
+      border-radius: 14px;
+      background: var(--color);
+      color: #19191c;
+      font-size: 28px;
+    }
+    /* Without scroll timelines the row is an ordinary sideways scroller. */
+    .stage {
+      overflow-x: auto;
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      @supports (animation-timeline: scroll()) {
+        main {
+          height: 400vh;
+        }
+        .stage {
+          position: sticky;
+          top: 0;
+          height: 100vh;
+          display: grid;
+          align-items: center;
+          overflow: clip;
+        }
+        .track {
+          animation: pan 1ms linear both;
+          animation-timeline: scroll();
+        }
+        /* 100% is the row and 100vw the screen, so it stops at the last card. */
+        @keyframes pan {
+          to {
+            translate: calc(100vw - 100%);
+          }
+        }
+      }
+    }
+  </style>
+  <main>
+    <div class="stage">
+      <div class="track">
+        <div style="--color: #ff7a45">1</div>
+        <div style="--color: #b9a2ff">2</div>
+        <div style="--color: #c8f08f">3</div>
+        <div style="--color: #ffc04d">4</div>
+        <div style="--color: #8fd0ff">5</div>
+        <div style="--color: #ff9fc2">6</div>
+      </div>
+    </div>
+  </main>
+</html>

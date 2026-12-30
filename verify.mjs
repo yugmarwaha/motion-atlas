@@ -10,12 +10,14 @@ export async function verify(page, browser) {
   const records = await page.evaluate(async () => {
     const { items } = await import("/src/catalog.ts");
     const { isolatedEffect } = await import("/tests/isolated-effect.ts");
-    const { initial, promptFor } = await import("/src/shared.tsx");
+    const { initial } = await import("/src/shared.tsx");
+    const { promptFor } = await import("/src/prompts.ts");
     return items.map((i, j) => {
       const settings = {
         ...initial(i),
         duration: 870,
         intensity: 93,
+        stagger: 140,
         easing: ["Linear", "Ease out", "Ease in-out", "Custom", "Spring"][
           j % 5
         ],
@@ -28,7 +30,7 @@ export async function verify(page, browser) {
       };
     });
   });
-  assert.equal(records.length, 152);
+  assert.equal(records.length, 166);
   let imports = "";
   for (const [index, r] of records.entries()) {
     assert.doesNotMatch(r.code, /canvas|getContext|\.\.\/|\.\//i);
@@ -39,6 +41,14 @@ export async function verify(page, browser) {
     );
     assert.match(r.prompt, /870ms/);
     assert.match(r.prompt, /93%/);
+    assert.doesNotMatch(r.prompt, /undefined|NaN/);
+    const specifics = r.prompt
+      .slice(r.prompt.indexOf(r.info) + r.info.length + 1)
+      .split(" Trigger on ")[0]
+      .trim();
+    assert.ok(specifics.length > 50, r.id + " needs a specific prompt");
+    if (r.settings.easing === "Spring")
+      assert.match(r.prompt, /settles exactly on its target, about 1239ms/);
     writeFileSync(root + "/" + r.id + ".tsx", r.code);
     imports += "import Demo" + index + ' from "./' + r.id + '"\n';
   }
@@ -78,7 +88,7 @@ export async function verify(page, browser) {
     "const components=[" +
     records.map((_, i) => "Demo" + i).join(",") +
     "]\n" +
-    "const paint=(Demo,id,settings,progress,live)=><Demo progress={live?undefined:progress} timing={live?{duration:320}:undefined}/>\n" +
+    "const paint=(Demo,id,settings,progress,live)=><Demo progress={live?undefined:progress} timing={live?{duration:320,delay:0}:undefined}/>\n" +
     fixture;
   writeFileSync(root + "/fixture.jsx", exportApp);
   try {
@@ -93,7 +103,7 @@ export async function verify(page, browser) {
     );
     throw Error("Export type checking failed");
   }
-  console.log("152 standalone TSX files type-checked");
+  console.log("166 standalone TSX files type-checked");
   await build({
     configFile: false,
     root,
