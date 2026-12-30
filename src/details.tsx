@@ -9,9 +9,13 @@ import {
   X,
 } from "lucide-react";
 import { related, type Item } from "./catalog";
+import { Code } from "./code";
+import { ContentControls } from "./content-controls";
+import { useContent } from "./content";
 import { costOf, meaning } from "./cost";
 import { reduced } from "./effects/reduced";
 import { clamp, playtime } from "./effects/timing";
+import { hasSnippet } from "./snippets";
 import { hasNative, Native } from "./native";
 import { promptFor } from "./prompts";
 import { syncPath } from "./router";
@@ -100,7 +104,8 @@ export function Details({
     wait = timingControls(item).delay ? o.delay : 0,
     clock = useClock(wait + length);
   const cost = costOf(item);
-  const prompt = promptFor(item, o, stack);
+  const { text } = useContent();
+  const prompt = promptFor(item, o, stack, text);
   const path = effectPath(item, o);
   useEffect(() => syncPath(path), [path]);
   const embed =
@@ -180,6 +185,7 @@ export function Details({
           <summary>Preview AI prompt</summary>
           <p>{prompt}</p>
         </details>
+        {hasSnippet(item.id) && <Code item={item} o={o} />}
         {hasNative(item.id) && <Native item={item} o={o} />}
         <div className="chips tags">
           {tagsFor(item).map((tag) => (
@@ -207,6 +213,7 @@ export function Details({
           Properties
         </h3>
         <Controls o={o} set={set} item={item} />
+        <ContentControls item={item} />
         <button
           onClick={() => {
             set(initial(item));

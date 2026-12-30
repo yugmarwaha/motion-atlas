@@ -41,13 +41,14 @@ export function customEasePath(f: (p: number) => number, tolerance?: number) {
 }
 
 const seconds = (ms: number) => round(ms / 1000);
+/** The ease of a Motion transition, as source code. Springs have none. */
+export const motionEase = (o: Timing) =>
+  o.easing === "Linear" ? '"linear"' : `[${bezierOf(o).join(", ")}]`;
 /** A Motion transition object, as source code. */
 export function motionTransition(o: Timing) {
   if (o.easing === "Spring")
     return `{ type: "spring", stiffness: ${o.stiffness}, damping: ${o.damping}, mass: ${o.mass} }`;
-  const curve =
-    o.easing === "Linear" ? '"linear"' : `[${bezierOf(o).join(", ")}]`;
-  return `{ duration: ${seconds(o.duration)}, ease: ${curve} }`;
+  return `{ duration: ${seconds(o.duration)}, ease: ${motionEase(o)} }`;
 }
 /** A CSS duration and timing function. */
 export function cssTiming(o: Timing) {

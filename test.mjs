@@ -26,12 +26,18 @@ import { library } from "./tests/library.mjs";
 import { motion } from "./tests/motion.mjs";
 import { patterns } from "./tests/patterns.mjs";
 import { native } from "./tests/native.mjs";
+import { content } from "./tests/content.mjs";
+import { agents } from "./tests/agents.mjs";
+import { snippets } from "./tests/snippets.mjs";
 import { hosted, urls } from "./tests/urls.mjs";
 await library(browser, "http://127.0.0.1:5173");
 await urls(browser, "http://127.0.0.1:5173");
 await motion(browser, "http://127.0.0.1:5173");
 await patterns(browser, "http://127.0.0.1:5173");
 await native(browser, "http://127.0.0.1:5173");
+await content(browser, "http://127.0.0.1:5173");
+await snippets(browser, "http://127.0.0.1:5173");
+await agents(browser, "http://127.0.0.1:5173");
 const spinner = page.getByLabel("Indeterminate spinner preview");
 await spinner.scrollIntoViewIfNeeded();
 await page.waitForTimeout(180);
@@ -126,10 +132,8 @@ await modal.locator("input[type=range]").nth(1).press("ArrowRight");
 await button("Copy AI prompt").click();
 await page.waitForTimeout(100);
 assert.match(await clipboard(), /370ms/);
-assert.equal(
-  await page.getByText(/^(Copy code|Code|Download TSX)$/).count(),
-  0,
-);
+// The code stays out of the way until someone opens it.
+assert.equal(await page.getByText("Copy code", { exact: true }).count(), 0);
 await page.getByText("Preview AI prompt").click();
 assert.equal(
   await modal.locator(".prompt-preview p").textContent(),

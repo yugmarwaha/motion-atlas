@@ -1,0 +1,19 @@
+{
+  "name": "motion-atlas-mcp",
+  "version": "1.0.0",
+  "description": "Search Motion Atlas and read its prompts and React + Motion snippets over MCP. Local and read-only.",
+  "type": "module",
+  "bin": {
+    "motion-atlas-mcp": "dist/server.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "prepack": "cd .. && npm run build:mcp"
+  },
+  "license": "ISC"
+}
