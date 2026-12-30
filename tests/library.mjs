@@ -126,6 +126,15 @@ export async function library(browser, origin) {
   await page.getByText("Bouncy").waitFor({ state: "detached" });
   answer();
   await page.getByRole("button", { name: "Clear 1 favorite" }).click();
+  // The history asks first too. Playwright answers no by itself.
+  const history = page.getByRole("button", { name: /recently viewed$/ }).last();
+  const viewed = await history.textContent();
+  assert.match(viewed, /^Clear [1-9]/);
+  await history.click();
+  assert.equal(await history.textContent(), viewed);
+  answer();
+  await history.click();
+  assert.equal(await history.textContent(), "Clear 0 recently viewed");
 
   const upload = async (content) => {
     writeFileSync(

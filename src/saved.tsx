@@ -196,7 +196,13 @@ export function Saved({
           >
             Clear {count(favorites.length, "favorite")}
           </button>
-          <button disabled={!recent.length} onClick={() => setRecent([])}>
+          <button
+            disabled={!recent.length}
+            onClick={() => {
+              if (window.confirm(`Remove ${recent.length} recently viewed?`))
+                setRecent([]);
+            }}
+          >
             Clear {recent.length} recently viewed
           </button>
         </div>
