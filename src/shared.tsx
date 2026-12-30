@@ -1,4 +1,4 @@
-import { createContext, useContext, useState } from "react";
+import { createContext, useContext, useId, useState } from "react";
 import { ease } from "./effects/timing";
 import { Effect } from "./effects";
 import {
@@ -8,6 +8,7 @@ import {
   AlertCircle,
   Layers,
   ChevronDown,
+  CodeXml,
 } from "lucide-react";
 import { type Item, items } from "./catalog";
 import { initial, type Settings } from "./settings";
@@ -60,14 +61,17 @@ export function Slider({
   unit?: string;
   change: (v: number) => void;
 }) {
+  // Without an explicit target the label would name the output, not the input.
+  const id = useId();
   return (
-    <label className="slider">
+    <label className="slider" htmlFor={id}>
       {label}
       <output>
         {+value.toFixed(2)}
         {unit}
       </output>
       <input
+        id={id}
         type="range"
         {...{ min, max, step, value }}
         onChange={(e) => change(+e.target.value)}
@@ -204,16 +208,18 @@ export function Copy({
         ? AlertCircle
         : label === "Share link"
           ? Link2
-          : Sparkles;
+          : label === "Copy embed"
+            ? CodeXml
+            : Sparkles;
   return (
     <button
       type="button"
       className={
         quickFor
           ? "icon quick"
-          : label === "Share link"
-            ? "share"
-            : "copy-prompt"
+          : label === "Copy AI prompt"
+            ? "copy-prompt"
+            : "share"
       }
       aria-label={quickFor ? "Copy AI prompt for " + quickFor : label}
       title={status || label}

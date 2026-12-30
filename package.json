@@ -6,7 +6,8 @@
     "test": "node test.mjs",
     "dev": "vite",
     "build": "tsc && vite build",
-    "lint": "eslint src"
+    "lint": "eslint src",
+    "cards": "node tools/cards.mjs"
   },
   "keywords": [],
   "author": "",

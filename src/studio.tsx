@@ -16,6 +16,9 @@ import {
   type Settings,
 } from "./shared";
 import { ease, clamp, playtime } from "./effects/timing";
+import { syncPath } from "./router";
+import { readTracks, writeTracks } from "./routes";
+import { readSettings } from "./settings";
 import { stackBrief } from "./stacks";
 export function useClock(duration: number) {
   const [time, seek] = useState<number>(),
@@ -104,17 +107,27 @@ export function Transport({
   );
 }
 export function Compare() {
-  const [tracks, update] = useState(
-    ["Linear", "Ease in-out", "Spring"].map((easing) => ({
+  const [tracks, update] = useState(() => {
+    const plain = ["Linear", "Ease in-out", "Spring"].map((easing) => ({
       id: "books",
       o: { ...defaults, easing },
-    })),
-  );
+    }));
+    const linked = readTracks(new URL(location.href)) ?? [];
+    return plain.map((track, i) => linked[i] ?? track);
+  });
+  const path = writeTracks(tracks),
+    [original] = useState(path);
+  useEffect(() => {
+    if (path !== original) syncPath(path);
+  }, [path, original]);
   const total = Math.max(...tracks.map((t) => playtime(t.o))),
     clock = useClock(total);
   return (
     <>
       <Transport clock={clock} />
+      <div className="row">
+        <Copy label="Share link" value={location.origin + path} />
+      </div>
       <div className="compare">
         {tracks.map(({ o, id }, i) => {
           let p = clamp(((clock.time ?? 0) * total) / playtime(o));
@@ -157,7 +170,7 @@ const names = [
   "Dynamic shadow",
   "Scale",
 ];
-const initial = names.map((name, i) => ({
+const setupTracks = names.map((name, i) => ({
   ...defaults,
   name,
   duration: [640, 610, 780, 610, 500][i],
@@ -165,15 +178,66 @@ const initial = names.map((name, i) => ({
   amount: [48, 35, 68, 25, 108][i],
   enabled: i !== 4,
 }));
+type Setup = {
+  tracks: typeof setupTracks;
+  object: string;
+  origin: string;
+  depth: number;
+  spring: boolean;
+  trigger: string;
+};
+const objects = ["Book", "Card", "Button"];
+const origins = ["center", "left", "right", "top", "bottom"];
+function writeSetup(setup: Setup) {
+  return "/laboratory?setup=" + encodeURIComponent(JSON.stringify(setup));
+}
+function readSetup(url: URL): Setup | undefined {
+  try {
+    const raw = JSON.parse(url.searchParams.get("setup") ?? "") as Setup;
+    const tracks = raw.tracks.map((t) => {
+      const o = readSettings(t),
+        within = (n: number, max: number) =>
+          Number.isFinite(n) && n >= 0 && n <= max;
+      if (!o || !within(t.delay, 60000) || !within(t.amount, 180))
+        throw Error("Out of range");
+      return {
+        ...o,
+        name: t.name,
+        delay: t.delay,
+        amount: t.amount,
+        enabled: !!t.enabled,
+      };
+    });
+    if (
+      tracks.length === names.length &&
+      names.every((name) => tracks.some((t) => t.name === name)) &&
+      objects.includes(raw.object) &&
+      origins.includes(raw.origin) &&
+      ["Hover", "Click"].includes(raw.trigger) &&
+      raw.depth >= 200 &&
+      raw.depth <= 1600
+    )
+      return { ...raw, spring: !!raw.spring, tracks };
+  } catch {
+    return;
+  }
+}
+/** Saved in the browser, unless a shared link supplies the value. */
+function useSetup<T>(key: string, fallback: T, linked?: T) {
+  const saved = useStore(key, fallback),
+    visit = useState(linked ?? fallback);
+  return linked === undefined ? saved : visit;
+}
 export function Lab() {
   const { stack } = useContext(StackContext);
-  const [tracks, set] = useStore("lab-tracks", initial),
+  const [linked] = useState(() => readSetup(new URL(location.href)));
+  const [tracks, set] = useSetup("lab-tracks", setupTracks, linked?.tracks),
     [active, select] = useState(names[0]),
-    [object, choose] = useStore("lab-object", "Book"),
-    [origin, pivot] = useStore("lab-origin", "center"),
-    [depth, perspective] = useStore("lab-depth", 700),
-    [spring, bounce] = useStore("lab-spring", true),
-    [trigger, mode] = useStore("lab-trigger", "Hover"),
+    [object, choose] = useSetup("lab-object", "Book", linked?.object),
+    [origin, pivot] = useSetup("lab-origin", "center", linked?.origin),
+    [depth, perspective] = useSetup("lab-depth", 700, linked?.depth),
+    [spring, bounce] = useSetup("lab-spring", true, linked?.spring),
+    [trigger, mode] = useSetup("lab-trigger", "Hover", linked?.trigger),
     // Set while hovering or clicking drives the clock. It records where each
     // track was, so interrupting a run continues from there. The transport
     // always shows the plain forward timeline.
@@ -292,11 +356,14 @@ export function Lab() {
   return (
     <div className="lab">
       <div>
+        {linked && (
+          <p className="notice">
+            This is a shared setup. Changes here are not saved, and your own
+            setup is untouched.
+          </p>
+        )}
         <div className="row">
-          {[
-            ["Book", "Card", "Button"],
-            ["Hover", "Click"],
-          ].map((options, i) => (
+          {[objects, ["Hover", "Click"]].map((options, i) => (
             <select
               key={i}
               aria-label={i ? "Trigger" : "Object"}
@@ -313,7 +380,7 @@ export function Lab() {
           <button
             onClick={() => {
               transport.reset();
-              set(initial);
+              set(setupTracks);
               select(names[0]);
               pivot("center");
               perspective(700);
@@ -425,6 +492,13 @@ export function Lab() {
         <div className="row prompt-actions">
           <StackPicker />
           <Copy label="Copy AI prompt" value={summary} />
+          <Copy
+            label="Share link"
+            value={
+              location.origin +
+              writeSetup({ tracks, object, origin, depth, spring, trigger })
+            }
+          />
         </div>
       </div>
       <div className="properties">
@@ -490,7 +564,7 @@ export function Lab() {
         <label>
           Transform origin
           <select value={origin} onChange={(e) => pivot(e.target.value)}>
-            {["center", "left", "right", "top", "bottom"].map((n) => (
+            {origins.map((n) => (
               <option key={n}>{n}</option>
             ))}
           </select>

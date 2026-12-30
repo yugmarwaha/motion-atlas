@@ -1,7 +1,7 @@
-import React, { useContext, useState, useRef, useEffect } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import "@fontsource-variable/inter";
-import { motion } from "motion/react";
+
 import {
   Archive,
   LayoutGrid,
@@ -40,34 +40,38 @@ import {
   Grid2X2,
   List,
   X,
-  Maximize2,
-  RotateCcw,
-  Plus,
   ChevronDown,
   Keyboard,
-  SlidersHorizontal,
 } from "lucide-react";
-import { items, categories, related, type Item } from "./catalog";
+import { items, categories, type Item } from "./catalog";
 import {
   Preview,
-  Controls,
   Copy,
   StackContext,
   StackPicker,
   useStore,
   byId,
   initial,
-  type Settings,
 } from "./shared";
 import { Lab, Compare, Transport, useClock } from "./studio";
 import { ErrorBoundary } from "./boundary";
+import { Details, Overlay } from "./details";
+import { Embed } from "./embed";
+import { useRoute } from "./router";
+import {
+  effectPath,
+  home,
+  pagePath,
+  readEmbed,
+  triggers,
+  type Route,
+} from "./routes";
 import { addTo, type Collections } from "./library";
 import { promptFor } from "./prompts";
 import { Saved } from "./saved";
-import { search as find, tagsFor } from "./search";
-import { isEffect, readSettings } from "./settings";
+import { search as find } from "./search";
 import { stacks, type Stack } from "./stacks";
-import { playtime } from "./effects/timing";
+
 import "./style.css";
 const sections = [
   "Gallery",
@@ -105,7 +109,7 @@ const icons = [
   ChartColumn,
   Shapes,
 ];
-const filters = ["All", "Hover", "Click", "Scroll", "Drag", "Auto"];
+
 const actions = [
   LayoutGrid,
   MousePointer2,
@@ -142,15 +146,6 @@ const terms =
   "flip spring inertia momentum bounce gravity collision pendulum orbit parallax linked snap velocity pin progress variable cardflip perspective mouse object ripple toggle accordion tabs command drawer shader cloth particles mesh noise rgb glass neumo skeuo skeleton spinner liss moire".split(
     " ",
   );
-function readLink() {
-  try {
-    const state = JSON.parse(decodeURIComponent(location.hash.slice(1)));
-    const o = readSettings(state.o);
-    if (o && isEffect(state.id)) return { id: state.id as string, o };
-  } catch {
-    return;
-  }
-}
 function TriggerLabel({ item }: { item: Item }) {
   const Icon = icons[categories.indexOf(item.category) + sections.length];
   return (
@@ -160,13 +155,28 @@ function TriggerLabel({ item }: { item: Item }) {
     </span>
   );
 }
+/** A real link that opens in place, but still allows a new tab. */
+function Link({
+  onFollow,
+  ...props
+}: React.ComponentProps<"a"> & { onFollow: () => void }) {
+  return (
+    <a
+      {...props}
+      onClick={(e) => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        e.preventDefault();
+        onFollow();
+      }}
+    />
+  );
+}
 function App() {
   const [compact, setCompact] = useState(innerWidth < 540);
-  const [page, go] = useState("Gallery"),
-    [cat, category] = useState(""),
-    [filter, choose] = useState("All"),
-    [sort, order] = useState("Featured"),
-    [q, query] = useState(""),
+  const { route, visit, go, adjust } = useRoute();
+  const { page, cat, q, trigger: filter, group, detail } = route;
+  const query = (q: string) => adjust({ q });
+  const [sort, order] = useState("Featured"),
     [list, toggle] = useStore("list", false),
     [light, theme] = useStore("light", false),
     [closed, collapse] = useState(innerWidth <= 900),
@@ -175,19 +185,14 @@ function App() {
   const [fav, save] = useStore<string[]>("favorites", []),
     [recent, record] = useStore<string[]>("history", []),
     [collections, collect] = useStore<Collections>("collections", {}),
-    [group, groupSet] = useState(""),
     [saved, chooseStack] = useStore<Stack>("stack", stacks[0]);
   const stack = stacks.includes(saved) ? saved : stacks[0];
-  const [detail, select] = useState(readLink),
-    search = useRef<HTMLInputElement>(null);
+  const search = useRef<HTMLInputElement>(null);
   const open = (i: Item, o = initial(i)) => {
-    select({ id: i.id, o });
+    go({ detail: { id: i.id, o } });
     record((r) => [i.id, ...r.filter((id) => id !== i.id)].slice(0, 40));
   };
-  const closeDetail = () => {
-    select(undefined);
-    history.replaceState(null, "", location.pathname);
-  };
+  const closeDetail = () => go({});
   const random = () => open(items[Math.floor(Math.random() * items.length)]);
   const bookmark = (id: string) => (
     <button
@@ -200,12 +205,8 @@ function App() {
       <Bookmark fill={fav.includes(id) ? "currentColor" : "none"} />
     </button>
   );
-  const navigate = (n: string, c = "") => {
-    go(n);
-    category(c);
-    choose("All");
-    query("");
-    groupSet("");
+  const navigate = (change: Partial<Route> = {}) => {
+    go({ ...home, ...change });
     if (innerWidth <= 900) collapse(true);
     window.scrollTo(0, 0);
   };
@@ -242,7 +243,7 @@ function App() {
         return;
       if (e.key === "/" || ((e.metaKey || e.ctrlKey) && e.key === "k")) {
         e.preventDefault();
-        navigate("Gallery");
+        if (page !== "Gallery" || cat) navigate();
         setTimeout(() => search.current?.focus(), 40);
       } else if (e.key === "?") show(true);
       else if (
@@ -288,11 +289,15 @@ function App() {
     .map((r) => r.i);
   const nav = (n: string, index: number, c = false) => {
     let Icon = icons[index];
+    const target = { ...home, ...(c ? { cat: n } : { page: n }) },
+      active = c ? n === cat : page === n && !cat;
     return (
-      <button
+      <Link
         key={n}
-        className={(c ? n === cat : page === n && !cat) ? "active" : ""}
-        onClick={() => navigate(c ? "Gallery" : n, c ? n : "")}
+        className={active ? "active" : ""}
+        aria-current={active ? "page" : undefined}
+        href={pagePath(target)}
+        onFollow={() => navigate(target)}
       >
         <Icon />
         {n}
@@ -301,7 +306,7 @@ function App() {
         ) : n === "Favorites" && fav.length ? (
           <small>{fav.length}</small>
         ) : null}
-      </button>
+      </Link>
     );
   };
   return (
@@ -356,7 +361,7 @@ function App() {
                 ref={search}
                 value={q}
                 onFocus={() => {
-                  if (!gallery) navigate("Gallery");
+                  if (!gallery) navigate();
                 }}
                 onChange={(e) => query(e.target.value)}
                 aria-label="Search motions"
@@ -397,7 +402,14 @@ function App() {
               <h1>{cat || (page === "Gallery" ? "Motion library" : page)}</h1>
               {gallery && <span className="badge">{visible.length}</span>}
             </div>
-            <ErrorBoundary key={page + cat} onReset={() => navigate("Gallery")}>
+            <ErrorBoundary
+              key={
+                page +
+                cat +
+                (page === "Compare" || page === "Laboratory" ? visit : "")
+              }
+              onReset={() => navigate()}
+            >
               {page === "Laboratory" ? (
                 <Lab />
               ) : page === "Compare" ? (
@@ -407,11 +419,14 @@ function App() {
               ) : page === "Saved items" ? (
                 <Saved
                   open={open}
-                  show={(name) => {
-                    navigate("Collections");
-                    groupSet(name);
-                  }}
+                  show={(group) => navigate({ page: "Collections", group })}
                 />
+              ) : page === "Not found" ? (
+                <div className="empty">
+                  Nothing lives at this address. The effect may have been
+                  renamed.
+                  <button onClick={() => navigate()}>Browse gallery</button>
+                </div>
               ) : page === "Glossary" ? (
                 <div>
                   {visible.map((i) => (
@@ -432,14 +447,14 @@ function App() {
                 <>
                   {page === "Collections" && (
                     <div className="row">
-                      <button onClick={() => groupSet("")}>
+                      <button onClick={() => adjust({ group: "" })}>
                         All collections
                       </button>
                       {Object.keys(collections).map((n) => (
                         <button
                           key={n}
                           className={group === n ? "active" : ""}
-                          onClick={() => groupSet(n)}
+                          onClick={() => adjust({ group: n })}
                         >
                           {n}
                         </button>
@@ -448,7 +463,7 @@ function App() {
                   )}
                   <div className="filters">
                     <div className="row">
-                      {filters.map((n, j) => {
+                      {triggers.map((n, j) => {
                         const Icon = actions[j];
                         return (
                           <button
@@ -456,7 +471,7 @@ function App() {
                             aria-pressed={filter === n}
                             aria-label={n}
                             className={filter === n ? "chosen" : ""}
-                            onClick={() => choose(n)}
+                            onClick={() => adjust({ trigger: n })}
                           >
                             {j > 0 && <Icon />}
                             {j === 0 ? "All effects" : n}
@@ -512,11 +527,15 @@ function App() {
                           </button>
                         </div>
                         <div className="caption">
-                          <button className="title" onClick={() => open(i)}>
+                          <Link
+                            className="title"
+                            href={effectPath(i)}
+                            onFollow={() => open(i)}
+                          >
                             <strong>{i.name}</strong>
                             <TriggerLabel item={i} />
                             {(list || q) && <p>{i.info}.</p>}
-                          </button>
+                          </Link>
                           <Copy
                             label="Copy AI prompt"
                             quickFor={i.name}
@@ -536,9 +555,7 @@ function App() {
                           : page === "Collections"
                             ? "Open an effect and choose Add to collection."
                             : "No effects here yet."}
-                      <button onClick={() => navigate("Gallery")}>
-                        Browse gallery
-                      </button>
+                      <button onClick={() => navigate()}>Browse gallery</button>
                     </div>
                   )}
                 </>
@@ -547,7 +564,7 @@ function App() {
           </section>
         </main>
         {detail && (
-          <Overlay key={detail.id} close={closeDetail}>
+          <Overlay key={visit} close={closeDetail}>
             <ErrorBoundary onReset={closeDetail}>
               <Details
                 item={byId(detail.id)}
@@ -556,11 +573,7 @@ function App() {
                 star={bookmark(detail.id)}
                 groups={Object.keys(collections)}
                 add={(n) => collect((old) => addTo(old, n, [detail.id]))}
-                lookup={(tag) => {
-                  closeDetail();
-                  navigate("Gallery");
-                  query(tag);
-                }}
+                lookup={(tag) => navigate({ q: tag })}
               />
             </ErrorBoundary>
           </Overlay>
@@ -584,177 +597,6 @@ function App() {
         )}
       </div>
     </StackContext>
-  );
-}
-function Overlay({
-  close,
-  children,
-}: {
-  close: () => void;
-  children: React.ReactNode;
-}) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    dialog.current?.showModal();
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.body.style.overflow = "";
-    };
-  }, []);
-  return (
-    <dialog
-      ref={dialog}
-      onCancel={close}
-      onClick={(e) => {
-        if (e.target === dialog.current) close();
-      }}
-    >
-      <motion.div
-        initial={{ opacity: 0, y: 8 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{
-          duration: matchMedia("(prefers-reduced-motion: reduce)").matches
-            ? 0
-            : 0.18,
-        }}
-      >
-        <button className="icon close" aria-label="Close" onClick={close}>
-          <X />
-        </button>
-        {children}
-      </motion.div>
-    </dialog>
-  );
-}
-function Details({
-  item,
-  o: base,
-  open,
-  star,
-  groups,
-  add,
-  lookup,
-}: {
-  item: Item;
-  o: Settings;
-  open: (i: Item) => void;
-  star: React.ReactNode;
-  groups: string[];
-  add: (s: string) => void;
-  lookup: (tag: string) => void;
-}) {
-  const { stack } = useContext(StackContext);
-  const [o, set] = useState(base),
-    [presets, store] = useStore<Record<string, Settings>>(
-      "presets-" + item.id,
-      {},
-    ),
-    [added, mark] = useState(""),
-    frame = useRef<HTMLDivElement>(null),
-    clock = useClock(playtime(o));
-  const prompt = promptFor(item, o, stack);
-  const url =
-    location.href.split("#")[0] +
-    "#" +
-    encodeURIComponent(JSON.stringify({ id: item.id, o }));
-  return (
-    <div className="detail">
-      <div className="pad">
-        <div className="row">
-          <h2>{item.name}</h2>
-          {star}
-        </div>
-        <p>Also called {item.aliases}</p>
-        <div className="canvas big" ref={frame}>
-          <Preview item={item} options={o} time={clock.time} large />
-          <button
-            className="icon full"
-            aria-label="Fullscreen"
-            onClick={() =>
-              document.fullscreenElement
-                ? document.exitFullscreen()
-                : frame.current?.requestFullscreen()
-            }
-          >
-            <Maximize2 />
-          </button>
-        </div>
-        <Transport clock={clock} />
-        <p>
-          {item.trigger} · {item.info}. Use for {item.use.toLowerCase()}.
-        </p>
-        <div className="row prompt-actions">
-          <StackPicker />
-          <Copy label="Copy AI prompt" value={prompt} />
-          <Copy label="Share link" value={url} />
-        </div>
-        <details className="prompt-preview">
-          <summary>Preview AI prompt</summary>
-          <p>{prompt}</p>
-        </details>
-        <div className="chips tags">
-          {tagsFor(item).map((tag) => (
-            <button
-              key={tag}
-              aria-label={"Search " + tag}
-              onClick={() => lookup(tag)}
-            >
-              #{tag}
-            </button>
-          ))}
-        </div>
-        <h3>Related effects</h3>
-        <div className="row">
-          {related(item).map((i) => (
-            <button key={i.id} onClick={() => open(i)}>
-              {i.name}
-            </button>
-          ))}
-        </div>
-      </div>
-      <div className="properties">
-        <h3>
-          <SlidersHorizontal />
-          Properties
-        </h3>
-        <Controls o={o} set={set} />
-        <button
-          onClick={() => {
-            set(initial(item));
-            clock.reset();
-          }}
-        >
-          <RotateCcw />
-          Reset
-        </button>
-        <button
-          onClick={() => {
-            let n = window.prompt("Preset name")?.trim();
-            if (n) store({ ...presets, [n]: o });
-          }}
-        >
-          <Plus />
-          Save preset
-        </button>
-        {Object.entries(presets).map(([n, v]) => (
-          <button key={n} onClick={() => set(v)}>
-            {n}
-          </button>
-        ))}
-        <button
-          onClick={() => {
-            let n = window.prompt("Collection name", groups[0] ?? "")?.trim();
-            if (n) {
-              add(n);
-              mark(n);
-            }
-          }}
-        >
-          <Folder />
-          {added ? "Added to " + added : "Add to collection"}
-        </button>
-      </div>
-    </div>
   );
 }
 function Quiz() {
@@ -813,8 +655,9 @@ function Quiz() {
     </div>
   );
 }
+const embed = readEmbed(new URL(location.href));
 createRoot(document.getElementById("root")!).render(
   <ErrorBoundary>
-    <App />
+    {embed === undefined ? <App /> : <Embed detail={embed} />}
   </ErrorBoundary>,
 );

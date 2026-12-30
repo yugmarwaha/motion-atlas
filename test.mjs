@@ -23,7 +23,9 @@ assert.equal(await page.locator("article").count(), 152);
 import { verify } from "./verify.mjs";
 await verify(page, browser);
 import { library } from "./tests/library.mjs";
+import { hosted, urls } from "./tests/urls.mjs";
 await library(browser, "http://127.0.0.1:5173");
+await urls(browser, "http://127.0.0.1:5173");
 const spinner = page.getByLabel("Indeterminate spinner preview");
 await spinner.scrollIntoViewIfNeeded();
 await page.waitForTimeout(180);
@@ -68,7 +70,7 @@ await page.screenshot({ path: "/tmp/lab.png" });
 const button = (name) =>
   page.getByRole("button", { name, exact: true }).first();
 const nav = async (name) =>
-  page.locator("nav button").filter({ hasText: name }).first().click();
+  page.locator("nav a").filter({ hasText: name }).first().click();
 const frame = async (value) =>
   page.locator("[aria-label=Frame]").evaluate((el, value) => {
     Object.getOwnPropertyDescriptor(
@@ -354,7 +356,7 @@ await broken.evaluate(() => {
   localStorage.setItem("lab-tracks", "{}");
 });
 await broken.reload();
-await broken.locator("nav button").filter({ hasText: "Laboratory" }).click();
+await broken.locator("nav a").filter({ hasText: "Laboratory" }).click();
 await broken.getByRole("alert").waitFor();
 await broken.screenshot({ path: "/tmp/page-error.png" });
 await broken.getByRole("button", { name: "Back to gallery" }).click();
@@ -370,12 +372,9 @@ await damaged.close();
 const production = await context.newPage();
 production.on("pageerror", (e) => errors.push(e.message));
 await production.route("https://motion.local/**", async (route) => {
-  const name = new URL(route.request().url()).pathname;
-  if (name === "/" || /^\/assets\/[a-z0-9_.-]+$/i.test(name))
-    await route.fulfill({
-      path: "dist" + (name === "/" ? "/index.html" : name),
-    });
-  else await route.abort();
+  await route.fulfill({
+    path: hosted(new URL(route.request().url()).pathname),
+  });
 });
 await production.goto("https://motion.local/");
 await production.locator(".title").first().waitFor({ timeout: 5000 });

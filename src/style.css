@@ -122,7 +122,7 @@ nav {
   scrollbar-color: var(--border) transparent;
   flex: 1;
 }
-nav button,
+nav a,
 .foot {
   width: 100%;
   justify-content: start;
@@ -136,7 +136,7 @@ nav button,
   letter-spacing: -0.15px;
   margin-bottom: 2px;
 }
-nav button svg {
+nav a svg {
   color: var(--muted);
 }
 .active,
@@ -693,7 +693,7 @@ label select {
   nav {
     padding: 8px;
   }
-  nav button {
+  nav a {
     font-size: 12px;
     gap: 8px;
   }
@@ -1000,22 +1000,22 @@ details label {
 nav {
   padding-top: 14px;
 }
-nav button {
+nav a {
   height: 37px;
   gap: 12px;
   font-size: 13.5px;
   font-weight: 460;
   letter-spacing: -0.2px;
 }
-nav button.active,
-nav button.active:hover {
+nav a.active,
+nav a.active:hover {
   background: var(--hover);
   color: var(--ink);
 }
-nav button.active svg {
+nav a.active svg {
   color: var(--accent);
 }
-nav button small {
+nav a small {
   font:
     11px ui-monospace,
     monospace;
@@ -1284,7 +1284,7 @@ article:hover .canvas:after {
   .caption .icon {
     padding: 5px;
   }
-  nav button {
+  nav a {
     font-size: 12.5px;
     gap: 8px;
   }
@@ -1485,6 +1485,48 @@ article:hover .canvas:after {
   overflow-wrap: anywhere;
 }
 
+/* Links that look like the buttons beside them */
+nav a,
+a.title {
+  display: flex;
+  color: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+nav a {
+  align-items: center;
+  border-radius: 8px;
+  color: var(--soft);
+  transition: background 0.18s;
+}
+nav a:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+.embed {
+  position: fixed;
+  inset: 0;
+  min-height: 0;
+  color: white;
+}
+.embed > a {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  z-index: 2;
+  padding: 5px 9px;
+  border-radius: 7px;
+  background: #141416ae;
+  color: #ffffffd9;
+  font-size: 11px;
+  font-weight: 500;
+  text-decoration: none;
+  backdrop-filter: blur(12px);
+}
+.embed > a:hover {
+  color: white;
+}
+
 /* Stack picker, tags and saved items */
 @media (max-width: 1240px) {
   .filters .stack {
@@ -1563,4 +1605,13 @@ article:hover .canvas:after {
 }
 .saved-row .chips:empty {
   display: none;
+}
+.notice {
+  margin: 0 0 16px;
+  padding: 10px 14px;
+  background: var(--tint);
+  border-radius: 10px;
+}
+.transport + .row {
+  margin-bottom: 16px;
 }
