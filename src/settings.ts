@@ -39,6 +39,8 @@ export function readSettings(raw: unknown): Settings | undefined {
     Array.isArray(o.curve) &&
     o.curve.length === 4 &&
     o.curve.every(Number.isFinite) &&
+    // CSS rejects a curve that goes back in time.
+    [o.curve[0], o.curve[2]].every((x) => x >= 0 && x <= 1) &&
     easings.includes(o.easing!)
   )
     // Copy known values only, so a file or link cannot add anything else.

@@ -176,6 +176,30 @@ export async function urls(browser, origin) {
     "70%",
   ]);
 
+  // CSS rejects a curve that leaves 0 to 1 in time, so a link cannot set one.
+  for (const [curve, expected] of [
+    ["5,0,-3,1", ""],
+    ["0.2,0,1.01,1", ""],
+    ["0,-0.5,1,1.5", "0,-0.5,1,1.5"],
+  ]) {
+    await page.goto(
+      `${origin}/effects/toggle-animation?easing=custom&curve=${curve}`,
+    );
+    await at(
+      "/effects/toggle-animation?easing=custom&curve=" +
+        (expected || "0.2,0.8,0.4,1"),
+    );
+    const prompt = await copied("Copy AI prompt");
+    const [bezier] = prompt.match(/cubic-bezier\([^)]+\)/);
+    assert.ok(
+      await page.evaluate(
+        (text) => CSS.supports("transition-timing-function", text),
+        bezier,
+      ),
+      bezier,
+    );
+  }
+
   // Compare keeps its tracks in the address. The Laboratory shares a copy.
   await page.goto(origin + "/compare");
   await page.getByLabel("Effect").first().selectOption("dock");
