@@ -11,9 +11,12 @@ import {
   CodeXml,
 } from "lucide-react";
 import { type Item, items } from "./catalog";
+import { curves, nameOf } from "./curves";
+import { timingControls } from "./effects/spec";
 import { initial, type Settings } from "./settings";
 import { stacks, type Stack } from "./stacks";
 export { defaults, initial, type Settings } from "./settings";
+export { timingControls } from "./effects/spec";
 export { useStore } from "./store";
 export const byId = (id: string) => items.find((i) => i.id === id) ?? items[0];
 export function Preview({
@@ -21,11 +24,13 @@ export function Preview({
   options,
   time,
   blind = false,
+  reduced,
 }: {
   item: Item;
   options?: Settings;
   time?: number;
   blind?: boolean;
+  reduced?: boolean;
   large?: boolean;
 }) {
   return (
@@ -33,6 +38,7 @@ export function Preview({
       item={item}
       settings={options ?? initial(item)}
       progress={time}
+      reducedMotion={reduced}
       className="pattern"
       label={blind ? "Guess this motion" : item.name + " preview"}
       style={{
@@ -82,10 +88,15 @@ export function Slider({
 export function Controls({
   o,
   set,
+  item,
+  exits = true,
 }: {
   o: Settings;
   set: (s: Settings) => void;
+  item?: Item;
+  exits?: boolean;
 }) {
+  const uses = item && timingControls(item);
   return (
     <>
       <Slider
@@ -100,14 +111,34 @@ export function Controls({
       <label>
         Easing
         <select
-          value={o.easing}
-          onChange={(e) => set({ ...o, easing: e.target.value })}
+          value={nameOf(o) ?? o.easing}
+          onChange={(e) =>
+            set({
+              ...o,
+              ...(curves.find((c) => c.name === e.target.value && c.settings)
+                ?.settings ?? { easing: e.target.value }),
+            })
+          }
         >
           {["Linear", "Ease out", "Ease in-out", "Spring", "Custom"].map(
             (n) => (
               <option key={n}>{n}</option>
             ),
           )}
+          {[...new Set(curves.map((c) => c.group))].map((group) => {
+            const own = curves.filter(
+              (c) => c.group === group && c.settings && c.name !== "Linear",
+            );
+            return (
+              !!own.length && (
+                <optgroup key={group} label={group}>
+                  {own.map((c) => (
+                    <option key={c.name}>{c.name}</option>
+                  ))}
+                </optgroup>
+              )
+            );
+          })}
         </select>
       </label>
       {o.easing === "Spring" &&
@@ -123,6 +154,37 @@ export function Controls({
           />
         ))}
       {o.easing === "Custom" && <Curve o={o} set={set} />}
+      {uses?.exit && exits && o.easing !== "Spring" && (
+        <Slider
+          label="Exit duration"
+          min={50}
+          max={4000}
+          step={10}
+          value={o.exit || o.duration}
+          change={(exit) => set({ ...o, exit: exit === o.duration ? 0 : exit })}
+          unit="ms"
+        />
+      )}
+      {uses?.delay && (
+        <Slider
+          label="Delay"
+          max={2000}
+          step={10}
+          value={o.delay}
+          change={(delay) => set({ ...o, delay })}
+          unit="ms"
+        />
+      )}
+      {uses?.stagger && (
+        <Slider
+          label="Stagger"
+          max={300}
+          step={5}
+          value={o.stagger}
+          change={(stagger) => set({ ...o, stagger })}
+          unit="%"
+        />
+      )}
       <Slider
         label="Intensity"
         min={25}
@@ -137,7 +199,7 @@ export function Controls({
 function Curve({ o, set }: { o: Settings; set: (s: Settings) => void }) {
   const [x, y, a, b] = o.curve;
   return (
-    <svg className="curve" viewBox="-10 -36 220 172">
+    <svg className="curve" viewBox="-10 -70 220 240">
       <path
         d={`M0 100 L${200 * x} ${100 - y * 100} M200 0 L${a * 200} ${100 - b * 100}`}
         stroke="#999"
@@ -164,8 +226,8 @@ function Curve({ o, set }: { o: Settings; set: (s: Settings) => void }) {
               curve = [...o.curve];
             curve[n] = +Math.min(1, Math.max(0, u.x / 200)).toFixed(2);
             curve[n + 1] = +Math.min(
-              1.25,
-              Math.max(-0.25, 1 - u.y / 100),
+              1.6,
+              Math.max(-0.6, 1 - u.y / 100),
             ).toFixed(2);
             set({ ...o, curve });
           }}
@@ -195,10 +257,12 @@ export function Copy({
   value,
   label,
   quickFor,
+  plain = false,
 }: {
   value: string;
   label: string;
   quickFor?: string;
+  plain?: boolean;
 }) {
   const [status, setStatus] = useState("");
   const Icon =
@@ -233,12 +297,12 @@ export function Copy({
         setTimeout(() => setStatus(""), 1600);
       }}
     >
-      <Icon aria-hidden="true" />
+      {(!plain || status) && <Icon aria-hidden="true" />}
       <span
         aria-live="polite"
         className={quickFor ? "visually-hidden" : undefined}
       >
-        {status || label}
+        {status || (plain ? label.replace("Copy ", "") : label)}
       </span>
     </button>
   );

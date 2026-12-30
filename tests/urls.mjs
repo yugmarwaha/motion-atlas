@@ -49,6 +49,9 @@ export async function urls(browser, origin) {
           duration: 1230,
           easing,
           intensity: 55,
+          exit: 450,
+          delay: 80,
+          stagger: 0,
           ...(easing === "Custom" && { curve: [0.1, -0.2, 0.3, 1.25] }),
           ...(easing === "Spring" && { stiffness: 80, damping: 9, mass: 0.4 }),
         };
@@ -81,7 +84,9 @@ export async function urls(browser, origin) {
   // Opening, tuning, hopping and closing all leave usable history.
   await page.locator(".title").first().click();
   await at("/effects/magnetic-button");
-  await modal.getByLabel("Duration").press("ArrowRight");
+  await modal
+    .getByRole("slider", { name: "Duration", exact: true })
+    .press("ArrowRight");
   await modal.getByLabel("Easing").selectOption("Ease out");
   await at("/effects/magnetic-button?easing=ease-out&duration=370");
   assert.match(await page.title(), /^Magnetic button/);
@@ -173,6 +178,8 @@ export async function urls(browser, origin) {
   await modal.waitFor();
   assert.deepEqual(await modal.locator("output").allTextContents(), [
     "700ms",
+    "700ms",
+    "0ms",
     "70%",
   ]);
 
@@ -287,7 +294,7 @@ export async function urls(browser, origin) {
     assert.ok(existsSync(`dist${path}/index.html`));
   assert.equal(
     readFileSync("dist/sitemap.xml", "utf8").match(/<loc>/g).length,
-    paths.length + 5,
+    paths.length + 6,
   );
   const site = await context.newPage();
   site.on("pageerror", (e) => errors.push("hosted: " + e.message));
@@ -295,6 +302,7 @@ export async function urls(browser, origin) {
   for (const [path, text] of [
     ["/effects/magnetic-button?duration=500", "Copy embed"],
     ["/categories/physics", "Pendulum"],
+    ["/easings", "Material standard"],
     ["/search?q=toast", "Toast notification"],
     ["/embed/like-burst", "Like burst · Motion Atlas"],
     ["/nowhere/else", "Nothing lives at this address"],

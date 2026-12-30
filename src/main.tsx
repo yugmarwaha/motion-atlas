@@ -7,6 +7,7 @@ import {
   LayoutGrid,
   FlaskConical,
   Columns2,
+  Spline,
   GraduationCap,
   BookOpen,
   Bookmark,
@@ -53,6 +54,7 @@ import {
   byId,
   initial,
 } from "./shared";
+import { Easings } from "./easings";
 import { Lab, Compare, Transport, useClock } from "./studio";
 import { ErrorBoundary } from "./boundary";
 import { Details, Overlay } from "./details";
@@ -77,6 +79,7 @@ const sections = [
   "Gallery",
   "Laboratory",
   "Compare",
+  "Easings",
   "Quiz",
   "Glossary",
   "Favorites",
@@ -88,6 +91,7 @@ const icons = [
   LayoutGrid,
   FlaskConical,
   Columns2,
+  Spline,
   GraduationCap,
   BookOpen,
   Bookmark,
@@ -330,9 +334,9 @@ function App() {
             Motion Atlas
           </div>
           <nav>
-            {sections.slice(0, 5).map((n, i) => nav(n, i))}
+            {sections.slice(0, 6).map((n, i) => nav(n, i))}
             <h4>Personal</h4>
-            {sections.slice(5).map((n, i) => nav(n, i + 5))}
+            {sections.slice(6).map((n, i) => nav(n, i + 6))}
             <h4 onClick={() => expand(!cats)}>
               Categories
               <ChevronDown style={{ rotate: cats ? "0deg" : "-90deg" }} />
@@ -414,6 +418,8 @@ function App() {
                 <Lab />
               ) : page === "Compare" ? (
                 <Compare />
+              ) : page === "Easings" ? (
+                <Easings open={open} />
               ) : page === "Quiz" ? (
                 <Quiz />
               ) : page === "Saved items" ? (

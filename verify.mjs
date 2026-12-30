@@ -17,6 +17,7 @@ export async function verify(page, browser) {
         ...initial(i),
         duration: 870,
         intensity: 93,
+        stagger: 140,
         easing: ["Linear", "Ease out", "Ease in-out", "Custom", "Spring"][
           j % 5
         ],

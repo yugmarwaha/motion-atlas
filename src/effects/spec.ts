@@ -1,4 +1,5 @@
 import type { Item } from "../catalog";
+import { reduced } from "./reduced";
 
 const names: Record<string, string> = {
   object: "ObjectRotation",
@@ -33,10 +34,21 @@ const backgrounds: Record<string, string> = {
   like: "radial-gradient(#411d29,#20191d)",
   parallax: "#29374d",
 };
+/** Effects whose items start one after another. */
+const staggered = [
+  "follow",
+  "gravity",
+  "stagger",
+  "reveal",
+  "letters",
+  "words",
+  "heat",
+];
 export function spec(i: Item) {
   const design = names[i.id] ?? i.id[0].toUpperCase() + i.id.slice(1);
   const interaction = "use" + (triggers[i.id] ?? i.trigger);
   const style = {
+    alternative: reduced[i.id].alternative,
     drag: i.trigger === "Drag",
     cursor:
       i.id === "custom"
@@ -50,4 +62,14 @@ export function spec(i: Item) {
       backgrounds[i.id] ?? "radial-gradient(ellipse at top,#232326,#19191b)",
   };
   return { design, interaction, style };
+}
+/** Which timing settings an effect can use, given how it is triggered. */
+export function timingControls(item: Item) {
+  const { interaction } = spec(item);
+  const triggered = ["useHover", "useClick", "useAuto"].includes(interaction);
+  return {
+    exit: triggered,
+    delay: triggered || interaction === "usePulse",
+    stagger: staggered.includes(item.id),
+  };
 }

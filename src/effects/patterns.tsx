@@ -1,6 +1,6 @@
 import * as React from "react";
 import type { Frame } from "./runtime";
-import { clamp } from "./timing";
+import { cascade, clamp } from "./timing";
 import {
   sequence,
   palette,
@@ -505,7 +505,7 @@ export function Anticipate({ t, k }: Frame) {
     />
   );
 }
-export function Follow({ v }: Frame) {
+export function Follow({ v, stagger }: Frame) {
   return (
     <>
       {sequence(7).map((i) => (
@@ -513,7 +513,9 @@ export function Follow({ v }: Frame) {
           key={i}
           style={{
             ...ball(11 + i * 4, palette[i % 6]),
-            transform: offset(-94 + 188 * clamp(2 * v - (6 - i) * 0.12)),
+            transform: offset(
+              -94 + 188 * clamp(cascade(v, 6 - i, 6, 2, 0.12, stagger)),
+            ),
           }}
         />
       ))}
@@ -538,7 +540,7 @@ export function Squash({ t, k }: Frame) {
     />
   );
 }
-export function Gravity({ t, k }: Frame) {
+export function Gravity({ t, k, stagger }: Frame) {
   return (
     <>
       {sequence(5).map((i) => (
@@ -548,7 +550,7 @@ export function Gravity({ t, k }: Frame) {
             ...ball(26, palette[i]),
             transform: offset(
               i * 42 - 84,
-              -55 + 112 * clamp((t * 1.8 - i * 0.16) * k) ** 2,
+              -55 + 112 * clamp(cascade(t, i, 4, 1.8, 0.16, stagger) * k) ** 2,
             ),
           }}
         />
@@ -744,11 +746,11 @@ export function Accordion({ v, children }: Frame) {
     </span>
   );
 }
-export function Stagger({ v }: Frame) {
+export function Stagger({ v, stagger }: Frame) {
   return (
     <>
       {sequence(5).map((i) => {
-        const t = clamp(2 * v - i * 0.24);
+        const t = clamp(cascade(v, i, 4, 2, 0.24, stagger));
         return (
           <Tile
             key={i}
@@ -962,11 +964,11 @@ export function Parallax({ v, children }: Frame) {
     </>
   );
 }
-export function RevealTiles({ v }: Frame) {
+export function RevealTiles({ v, stagger }: Frame) {
   return (
     <>
       {[1, 2, 3].map((i) => {
-        const a = clamp(v * 3 + 1 - i);
+        const a = clamp(cascade(v, i - 1, 2, 3, 1, stagger));
         return (
           <Tile
             key={i}
@@ -1218,11 +1220,11 @@ export function Scramble({ v, children }: Frame) {
     </span>
   );
 }
-export function Letters({ v }: Frame) {
+export function Letters({ v, stagger }: Frame) {
   return (
     <span style={heading}>
       {Array.from("Stagger", (c, i) => {
-        const n = clamp(v * 2 - i * 0.16);
+        const n = clamp(cascade(v, i, 6, 2, 0.16, stagger));
         return (
           <span
             key={i}
@@ -1239,13 +1241,18 @@ export function Letters({ v }: Frame) {
     </span>
   );
 }
-export function Words({ v }: Frame) {
+export function Words({ v, stagger }: Frame) {
   return (
     <span style={{ ...horizontal, ...heading, fontSize: 28 }}>
       {["Make", "it", "move."].map((word, i) => (
         <span
           key={i}
-          style={{ filter: "blur(" + (1 - clamp(v * 3 - i)) * 5 + "px)" }}
+          style={{
+            filter:
+              "blur(" +
+              (1 - clamp(cascade(v, i, 2, 3, 1, stagger))) * 5 +
+              "px)",
+          }}
         >
           {word}
         </span>
@@ -3407,7 +3414,7 @@ export function Gauge({ v }: Frame) {
     </svg>
   );
 }
-export function Heat({ v }: Frame) {
+export function Heat({ v, stagger }: Frame) {
   return (
     <span
       style={{ display: "grid", gridTemplateColumns: "repeat(8,14px)", gap: 4 }}
@@ -3420,7 +3427,11 @@ export function Heat({ v }: Frame) {
             background: "#acfe96",
             opacity:
               0.14 +
-              0.85 * clamp(v * 17 - (i % 8) - Math.floor(i / 8)) * noise(i),
+              0.85 *
+                clamp(
+                  cascade(v, (i % 8) + Math.floor(i / 8), 14, 17, 1, stagger),
+                ) *
+                noise(i),
             borderRadius: 3,
           }}
         />

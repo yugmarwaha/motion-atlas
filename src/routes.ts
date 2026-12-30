@@ -15,6 +15,7 @@ export const paths: Record<string, string> = {
   Gallery: "/",
   Laboratory: "/laboratory",
   Compare: "/compare",
+  Easings: "/easings",
   Quiz: "/quiz",
   Glossary: "/glossary",
   Favorites: "/favorites",

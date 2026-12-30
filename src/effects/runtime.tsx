@@ -6,6 +6,7 @@ import {
   ease,
   landing,
   playtime,
+  returntime,
   springAt,
 } from "./timing";
 
@@ -19,8 +20,21 @@ export type EffectProps = {
   disabled?: boolean;
   onActivate?: (event: React.MouseEvent<HTMLButtonElement>) => void;
   onProgress?: (value: number) => void;
+  /** Force the reduced version on or off instead of following the system. */
+  reducedMotion?: boolean;
   children?: React.ReactNode;
 };
+/** What replaces the movement when someone asks for less of it. */
+export type Alternative = {
+  mode: "fade" | "cut" | "highlight" | "flash" | "still";
+  /** The frame to flash or to hold still. */
+  at?: number;
+};
+/**
+ * "trigger" waits for the delay and leaves in the exit time. "direct" follows
+ * a drag or scroll, which sets its own pace. "loop" repeats both ways.
+ */
+export type Mode = "trigger" | "direct" | "loop";
 export type Frame = {
   p: number;
   t: number;
@@ -31,16 +45,17 @@ export type Frame = {
   side: number;
   speed: number;
   trail: number[][];
+  /** Gap between staggered items, where 1 is the designed gap. */
+  stagger: number;
   children?: React.ReactNode;
 };
 export type Playback = {
   ref: React.RefObject<HTMLButtonElement | null>;
   live: boolean;
   reduced: boolean;
-  duration: number;
   value: React.RefObject<number>;
   seek: (n: number) => void;
-  play: (to: number, loop?: boolean) => void;
+  play: (to: number, mode?: Mode) => void;
   stop: () => void;
   point: (x: number, y: number, entry?: boolean, speed?: number) => void;
 };
@@ -132,22 +147,19 @@ export function usePulse({ seek, ...args }: Playback): ReturnType<Trigger> {
 export function useAuto({
   play,
   live,
-  reduced,
   seek,
   stop,
-  duration,
 }: Playback): ReturnType<Trigger> {
   React.useEffect(() => {
     if (!live) return;
-    if (reduced) seek(0.65);
-    else play(1, true);
+    play(1, "loop");
     return stop;
-  }, [live, reduced, duration, play, seek, stop]);
+  }, [live, play, stop]);
   return {
     onClick: () => {
       if (live) {
         seek(0);
-        play(1, true);
+        play(1, "loop");
       }
     },
   };
@@ -164,13 +176,13 @@ export function useScroll(
     const shift = (delta: number) => {
       dest.current = clamp(dest.current + delta / 450);
       point(0, 0, false, delta);
-      play(dest.current);
+      play(dest.current, "direct");
       clearTimeout(timer);
       timer = setTimeout(() => {
         point(0, 0, false, 0);
         if (snap) {
           dest.current = Math.round(dest.current * 3) / 3;
-          play(dest.current);
+          play(dest.current, "direct");
         }
       }, 180);
     };
@@ -207,7 +219,7 @@ export function useScroll(
     onClick: (e) => {
       if (live && !e.detail) {
         dest.current = value.current > 0.5 ? 0 : 1;
-        play(dest.current);
+        play(dest.current, "direct");
       }
     },
   };
@@ -265,13 +277,14 @@ export function useDrag(
             value.current +
               (reduced || e.timeStamp - d.time > 100 ? 0 : d.velocity * 180),
           ),
+          "direct",
         );
       } else if (mode !== "absolute")
-        play(mode === "return" ? 0 : Number(value.current > 0.5));
+        play(mode === "return" ? 0 : Number(value.current > 0.5), "direct");
     },
-    onPointerCancel: () => play(start.current.p),
+    onPointerCancel: () => play(start.current.p, "direct"),
     onClick: (e) => {
-      if (live && !e.detail) play(value.current > 0.5 ? 0 : 1);
+      if (live && !e.detail) play(value.current > 0.5 ? 0 : 1, "direct");
     },
     onKeyDown: (e) => {
       if (live && ["Home", "End"].includes(e.key)) {
@@ -322,7 +335,9 @@ export function Surface({
   disabled,
   onActivate,
   onProgress,
+  reducedMotion,
   children,
+  alternative,
   drag = false,
   cursor = "pointer",
   background = "transparent",
@@ -330,19 +345,25 @@ export function Surface({
   render: React.ComponentType<Frame>;
   interaction: Trigger;
   settings: Timing;
+  alternative: Alternative;
   drag?: boolean;
   cursor?: string;
   background?: string;
 }) {
   const ref = React.useRef<HTMLButtonElement>(null);
   const visible = useInView(ref);
-  const reduced = !!useReducedMotion();
+  const preference = !!useReducedMotion();
+  const reduced = reducedMotion ?? preference;
+  const { mode: instead, at = 0.65 } = alternative;
   const live = visible && !disabled && progress == null;
   const options = { ...settings, ...timing };
-  const { easing, stiffness, damping, mass } = options;
-  const duration = Math.max(1, playtime(options));
+  const { easing, stiffness, damping, mass, delay = 0 } = options;
+  const duration = Math.max(1, playtime(options)),
+    exit = Math.max(1, returntime(options));
   const [scale, resize] = React.useState(1);
   const [frame, update] = React.useState<{ p: number; t?: number }>({ p: 0 });
+  // A dissolve in progress: the state being left and how far it has gone.
+  const [mix, blend] = React.useState<{ from: number; amount: number }>();
   const value = React.useRef(0);
   const position = React.useRef({ t: 0, speed: 0 });
   const [pointer, setPointer] = React.useState({
@@ -376,6 +397,7 @@ export function Surface({
     running.current?.stop();
     running.current = null;
     position.current.speed = 0;
+    blend(undefined);
   }, []);
   const seek = React.useCallback((n: number) => {
     value.current = n;
@@ -383,58 +405,118 @@ export function Surface({
     update({ p: n, t: n });
   }, []);
   const play = React.useCallback(
-    (to: number, loop = false) => {
+    (to: number, mode: Mode = "trigger") => {
       const { t: start, speed } = position.current;
       stop();
       if (!live) return;
+      const wait = (ms: number, next: () => void) => {
+        const timer = setTimeout(next, ms);
+        running.current = { stop: () => clearTimeout(timer) };
+      };
       if (reduced) {
-        seek(to);
+        if (mode === "loop" || instead === "still") return seek(at);
+        if (instead === "cut") return seek(to);
+        const dissolve = (to: number, after?: () => void) => {
+          const from = value.current;
+          if (from === to) return;
+          seek(to);
+          running.current = animate(0, 1, {
+            duration: 0.2,
+            ease: "linear",
+            onUpdate: (amount) => blend({ from, amount }),
+            onComplete: () => {
+              blend(undefined);
+              after?.();
+            },
+          });
+        };
+        if (instead !== "flash") return dissolve(Math.round(to));
+        if (to) dissolve(at, () => wait(700, () => dissolve(0)));
         return;
       }
-      if (easing === "Spring" && !loop) {
-        // Start from wherever the effect is now, keeping its speed, so that a
-        // reversal or another scroll step neither jumps nor starts from rest.
-        const seconds = duration / 1000;
-        if (start === to && !speed) return seek(to);
-        let last = 0;
-        running.current = animate(0, seconds, {
-          duration: seconds,
-          ease: "linear",
-          onUpdate: (s) => {
-            if (s >= seconds) return seek(to);
-            const left = springAt(s, { stiffness, damping, mass });
-            const t =
-              to +
-              ((start - to) * left.distance + speed * left.speed) *
-                landing(s / seconds);
-            position.current = {
-              t,
-              speed: s > last ? (t - position.current.t) / (s - last) : speed,
-            };
-            last = s;
-            // Effects read exactly 0 as idle, so stay above it while moving.
-            value.current = clamp(t, 0.001);
-            update({ p: value.current, t });
-          },
-        });
-        return;
-      }
-      if (loop) seek(0);
-      running.current = animate(value.current, to, {
-        duration: (duration / 1000) * Math.abs(to - value.current),
-        ease: "linear",
-        repeat: loop ? Infinity : 0,
-        repeatType: "reverse",
-        repeatDelay: 0.65,
-        onUpdate: loop
-          ? (n) => {
+      if (mode === "loop") {
+        // Both ways with a hold at each end. The delay comes before entering.
+        const hold = 650,
+          total = delay + duration + hold + exit + hold;
+        const frames = [
+          [0, 0],
+          ...(delay ? [[delay, 0]] : []),
+          [delay + duration, 1],
+          [delay + duration + hold, 1],
+          [total - hold, 0],
+          [total, 0],
+        ];
+        running.current = animate(
+          0,
+          frames.map(([, p]) => p),
+          {
+            duration: total / 1000,
+            times: frames.map(([ms]) => ms / total),
+            ease: "linear",
+            repeat: Infinity,
+            onUpdate: (n) => {
               value.current = n;
               update({ p: n });
-            }
-          : seek,
-      });
+            },
+          },
+        );
+        return;
+      }
+      const run = () => {
+        if (easing === "Spring") {
+          // Start from wherever the effect is now, keeping its speed, so that a
+          // reversal or another scroll step neither jumps nor starts from rest.
+          const seconds = duration / 1000;
+          if (start === to && !speed) return seek(to);
+          let last = 0;
+          running.current = animate(0, seconds, {
+            duration: seconds,
+            ease: "linear",
+            onUpdate: (s) => {
+              if (s >= seconds) return seek(to);
+              const left = springAt(s, { stiffness, damping, mass });
+              const t =
+                to +
+                ((start - to) * left.distance + speed * left.speed) *
+                  landing(s / seconds);
+              position.current = {
+                t,
+                speed: s > last ? (t - position.current.t) / (s - last) : speed,
+              };
+              last = s;
+              // Effects read exactly 0 as idle, so stay above it while moving.
+              value.current = clamp(t, 0.001);
+              update({ p: value.current, t });
+            },
+          });
+          return;
+        }
+        const length =
+          mode === "trigger" && to < value.current ? exit : duration;
+        running.current = animate(value.current, to, {
+          duration: (length / 1000) * Math.abs(to - value.current),
+          ease: "linear",
+          onUpdate: seek,
+        });
+      };
+      if (delay && mode === "trigger" && to && !value.current) wait(delay, run);
+      else run();
     },
-    [live, duration, easing, stiffness, damping, mass, reduced, stop, seek],
+    [
+      live,
+      duration,
+      exit,
+      delay,
+      easing,
+      stiffness,
+      damping,
+      mass,
+      reduced,
+      instead,
+      at,
+      stop,
+      seek,
+    ],
   );
   React.useEffect(() => {
     if (!live) stop();
@@ -459,14 +541,52 @@ export function Surface({
     value,
     seek,
     stop,
-    duration,
   });
   const p = clamp(progress ?? frame.p),
-    t =
-      progress == null && easing === "Spring" && frame.t != null
+    k = options.intensity / 100,
+    resting = reduced && instead === "highlight",
+    // Only a cut still follows the pointer, and none reacts to its speed.
+    aim = !reduced
+      ? pointer
+      : instead === "cut"
+        ? { ...pointer, speed: 0 }
+        : { ...pointer, x: 0, y: 0, speed: 0, trail: [] };
+  const draw = (p: number) => {
+    const t =
+      progress == null &&
+      easing === "Spring" &&
+      p === frame.p &&
+      frame.t != null
         ? frame.t
-        : ease(p, options),
-    k = options.intensity / 100;
+        : ease(p, options);
+    return (
+      <Design
+        {...aim}
+        p={p}
+        t={t}
+        k={k}
+        v={t * k}
+        stagger={(options.stagger ?? 100) / 100}
+      >
+        {children}
+      </Design>
+    );
+  };
+  const art = (opacity = 1): React.CSSProperties => ({
+    display: "grid",
+    placeItems: "center",
+    position: "absolute",
+    width: 320,
+    height: 190,
+    transform: "scale(" + scale + ")",
+    ...(mix && !resting && { opacity, mixBlendMode: "plus-lighter" as const }),
+    ...(resting && {
+      filter:
+        "brightness(" +
+        (1 + 0.3 * (mix ? mix.from + (p - mix.from) * mix.amount : p)) +
+        ")",
+    }),
+  });
   React.useEffect(() => {
     onProgress?.(p);
   }, [onProgress, p]);
@@ -521,16 +641,21 @@ export function Surface({
           display: "grid",
           placeItems: "center",
           position: "absolute",
-          width: 320,
-          height: 190,
-          transform: "scale(" + scale + ")",
+          inset: 0,
+          // Lets the two halves of a dissolve add up to exactly one image.
+          isolation: mix && !resting ? "isolate" : undefined,
           pointerEvents: "none",
         }}
       >
         <style>{"[data-motion-art] *{box-sizing:border-box}"}</style>
-        <Design {...pointer} p={p} t={t} k={k} v={t * k}>
-          {children}
-        </Design>
+        {mix && !resting && (
+          <span key="before" style={art(1 - mix.amount)}>
+            {draw(mix.from)}
+          </span>
+        )}
+        <span key="now" style={art(mix?.amount)}>
+          {draw(resting ? 0 : p)}
+        </span>
       </span>
     </motion.button>
   );
