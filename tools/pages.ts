@@ -85,6 +85,13 @@ export function pages(): Plugin {
             .join("\n") +
           "\n</urlset>\n",
       );
+      const { files } = await load<typeof import("./agent-files")>(
+        "../tools/agent-files.ts",
+      );
+      for (const [path, text] of Object.entries(files)) {
+        mkdirSync(dirname(join(output, path)), { recursive: true });
+        writeFileSync(join(output, path), text);
+      }
       writeFileSync(
         join(output, "robots.txt"),
         `User-agent: *\nAllow: /\nSitemap: ${site}/sitemap.xml\n`,
